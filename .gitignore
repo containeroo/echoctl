@@ -1,0 +1,12 @@
+/bin/
+/dist/
+/coverage.out
+/coverage.html
+.env
+.envrc
+.projectatlas
+
+# Local declarative resource identities and apply lock.
+.echoctl-state.json
+.echoctl-state.json.lock/
+.echoctl-state-*
