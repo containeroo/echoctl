@@ -1,4 +1,3 @@
-/bin/
 /dist/
 /coverage.out
 /coverage.html
@@ -10,3 +9,7 @@
 .echoctl-state.json
 .echoctl-state.json.lock/
 .echoctl-state-*
+
+# Cached binaries and Make modules from gi8lino/dev-tools.
+/bin/*
+!/bin/dev-tools.mk
