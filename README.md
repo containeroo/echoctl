@@ -110,6 +110,12 @@ echoctl export > inventory.json
 
 Run `echoctl --help` or `echoctl <command> --help` for available options. See the [documentation](https://containeroo.github.io/echo/echoctl/overview/) for advanced configuration, retries, execution monitoring and resource management.
 
+## End-to-end tests
+
+Run `make test-e2e` with Go, Docker Compose v2 and OpenSSL installed. The target builds echoctl, starts Echo and PostgreSQL 19 in a unique Compose project, and publishes Echo on a random loopback port. Set `E2E_IMAGE` to test another Echo image.
+
+The suite creates an administrator and API token, validates and applies a manifest, checks the exported inventory, and verifies reporting and command exit codes against persisted history. It keeps CLI state in a temporary directory and removes the containers, network and volumes on exit. Regular `make test` runs without Docker.
+
 ## License
 
 [PolyForm Shield License 1.0.0](LICENSE). Upstream SDK license notices remain applicable.

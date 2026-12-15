@@ -45,6 +45,10 @@ clean: ## Clean generated application files.
 
 ##@ Testing
 
+.PHONY: test-e2e
+test-e2e: build ## Run echoctl against disposable Echo and PostgreSQL containers.
+	E2E_BINARY="$(abspath $(BINARY))" sh test/e2e/run.sh
+
 .PHONY: vet
 vet: ## Run Go static analysis.
 	go vet $(GO_PACKAGES)

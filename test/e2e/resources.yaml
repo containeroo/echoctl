@@ -1,0 +1,16 @@
+version: 1
+resources:
+  - key: infrastructure
+    kind: Group
+    spec:
+      name: Infrastructure
+
+  - key: backup
+    kind: Signal
+    group: "@infrastructure"
+    spec:
+      title: Daily backup
+      ping_alias: backup
+      every: 24h
+      grace_period: 15m
+      max_runtime: 2h
