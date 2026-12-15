@@ -106,26 +106,9 @@ func (m Manifest) validate() error {
 		return errors.New("manifest requires version 1 and at most 1024 resources and prune selections")
 	}
 
-	index := make(map[string]Resource, len(m.Resources))
-	aliases := make(map[string]bool)
-	for _, resource := range m.Resources {
-		if !validKey(resource.Key) || index[resource.Key].Key != "" {
-			return errors.New("invalid or duplicate resource key")
-		}
-
-		if err := resource.validate(); err != nil {
-			return fmt.Errorf("resource %s: %w", resource.Key, err)
-		}
-
-		if resource.Kind == Signal {
-			alias := text(resource.Spec, "ping_alias")
-			if alias != "" && aliases[alias] {
-				return errors.New("duplicate signal ping_alias")
-			}
-			aliases[alias] = true
-		}
-
-		index[resource.Key] = resource
+	index, err := m.validateResources()
+	if err != nil {
+		return err
 	}
 
 	for _, resource := range m.Resources {
@@ -134,6 +117,33 @@ func (m Manifest) validate() error {
 		}
 	}
 	return validatePrune(m.Prune, index)
+}
+
+// validateResources checks individual definitions and builds an index of unique resource keys.
+func (m Manifest) validateResources() (map[string]Resource, error) {
+	index := make(map[string]Resource, len(m.Resources))
+	aliases := make(map[string]bool)
+	for _, resource := range m.Resources {
+		if !validKey(resource.Key) || index[resource.Key].Key != "" {
+			return nil, errors.New("invalid or duplicate resource key")
+		}
+
+		if err := resource.validate(); err != nil {
+			return nil, fmt.Errorf("resource %s: %w", resource.Key, err)
+		}
+
+		if resource.Kind == Signal {
+			alias := text(resource.Spec, "ping_alias")
+			if alias != "" && aliases[alias] {
+				return nil, errors.New("duplicate signal ping_alias")
+			}
+			aliases[alias] = true
+		}
+
+		index[resource.Key] = resource
+	}
+
+	return index, nil
 }
 
 // validatePrune prevents repeated selections and deletion of desired resources.
