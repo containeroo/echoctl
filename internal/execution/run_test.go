@@ -197,6 +197,21 @@ func TestRun(t *testing.T) {
 	})
 }
 
+func TestRunDoesNotWaitIndefinitelyForInheritedStderr(t *testing.T) {
+	reporter := &testReporter{}
+	var stderr bytes.Buffer
+	started := time.Now()
+	err := Run(t.Context(), reporter, Options{
+		Args:          []string{"/bin/sh", "-c", "sleep 4 & exit 0"},
+		Stderr:        &stderr,
+		CaptureStderr: true,
+	})
+	require.NoError(t, err)
+	assert.Less(t, time.Since(started), 3*time.Second)
+	assert.Equal(t, reporter.started, reporter.completed)
+	assert.Contains(t, stderr.String(), "wait for command")
+}
+
 func TestRunExecutionHealth(t *testing.T) {
 	t.Parallel()
 

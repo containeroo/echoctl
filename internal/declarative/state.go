@@ -34,6 +34,8 @@ type entry struct {
 	ID string `json:"id,omitempty"`
 	// Pending marks a create whose outcome is not yet durably recorded.
 	Pending bool `json:"pending,omitempty"`
+	// Deleting journals a deletion whose outcome may be uncertain.
+	Deleting bool `json:"deleting,omitempty"`
 }
 
 // readState loads and validates the state file or initializes an empty in-memory state.
@@ -93,7 +95,9 @@ func (s state) matchesDeployment(base string) bool {
 func (s state) validate() error {
 	seen := make(map[entry]bool)
 	for key, resource := range s.Entries {
-		if !validStateEntry(key, resource) || seen[resource] {
+		identity := resource
+		identity.Deleting = false
+		if !validStateEntry(key, resource) || seen[identity] {
 			return errors.New("invalid or duplicate state identity")
 		}
 
@@ -101,7 +105,7 @@ func (s state) validate() error {
 			return fmt.Errorf("state contains an unresolved creation for %s; inspect Echo before recovering the state", key)
 		}
 
-		seen[resource] = true
+		seen[identity] = true
 	}
 
 	for key, resource := range s.Pruned {
@@ -120,7 +124,7 @@ func validStateEntry(key string, resource entry) bool {
 
 // validPrunedEntry requires a completed deletion with no active state entry at the same key.
 func (s state) validPrunedEntry(key string, resource entry) bool {
-	return validStateEntry(key, resource) && !resource.Pending && s.Entries[key].Kind == ""
+	return validStateEntry(key, resource) && !resource.Pending && !resource.Deleting && s.Entries[key].Kind == ""
 }
 
 // valid checks a stored immutable resource address independently of its local key.
@@ -129,6 +133,9 @@ func (e entry) valid() bool {
 		return false
 	}
 
+	if e.Pending && e.Deleting {
+		return false
+	}
 	if e.Pending {
 		return e.ID == ""
 	}
@@ -155,6 +162,10 @@ func validResolvedScope(kind Kind, group string) bool {
 
 // saveState atomically replaces the state file with a private, synced copy.
 func saveState(filename string, stored state) error {
+	data, err := encodeState(stored)
+	if err != nil {
+		return err
+	}
 	dir := filepath.Dir(filename)
 
 	file, err := os.CreateTemp(dir, ".echoctl-state-*")
@@ -164,9 +175,7 @@ func saveState(filename string, stored state) error {
 	defer os.Remove(file.Name()) // nolint:errcheck
 	defer file.Close()           // nolint:errcheck
 
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(stored); err != nil {
+	if _, err := file.Write(data); err != nil {
 		return err
 	}
 
@@ -190,6 +199,20 @@ func saveState(filename string, stored state) error {
 	defer parent.Close() // nolint:errcheck
 
 	return parent.Sync()
+}
+
+// encodeState ensures every successfully written state can also be read.
+func encodeState(stored state) ([]byte, error) {
+	var data bytes.Buffer
+	encoder := json.NewEncoder(&data)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(stored); err != nil {
+		return nil, err
+	}
+	if data.Len() > maxManifestBytes {
+		return nil, errors.New("state exceeds size limit; use a separate state file for new resources")
+	}
+	return data.Bytes(), nil
 }
 
 // lockState prevents two local apply operations from modifying the same state concurrently.

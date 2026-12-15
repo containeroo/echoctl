@@ -13,9 +13,13 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
+// outputDrainTimeout bounds waiting for pipes inherited by background descendants.
+const outputDrainTimeout = time.Second
+
 // command constructs the direct child without invoking a shell or changing its arguments.
 func (j invocation) command(ctx context.Context, capture *tailBuffer) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, j.options.Args[0], j.options.Args[1:]...)
+	cmd.WaitDelay = outputDrainTimeout
 	cmd.Env = append(os.Environ(), RunIDEnv+"="+j.id)
 	cmd.Stdin = j.options.Stdin
 	cmd.Stdout = j.options.Stdout

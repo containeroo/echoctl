@@ -167,6 +167,17 @@ func (r *reconciler) resolveReceivers(values []string) ([]string, error) {
 
 // create journals a pending operation before POST and records the acknowledged identity atomically.
 func (r *reconciler) create(ctx context.Context, key string, target entry, spec map[string]any) (entry, error) {
+	// Reserve enough space for the longest possible acknowledged identity before POST.
+	projected := r.stored
+	projected.Entries = maps.Clone(r.stored.Entries)
+	projected.Pruned = maps.Clone(r.stored.Pruned)
+	delete(projected.Pruned, key)
+	acknowledged := target
+	acknowledged.ID = strings.Repeat("a", 64)
+	projected.Entries[key] = acknowledged
+	if _, err := encodeState(projected); err != nil {
+		return entry{}, err
+	}
 	target.Pending = true
 	delete(r.stored.Pruned, key)
 	r.stored.Entries[key] = target
@@ -203,6 +214,9 @@ func (r *reconciler) create(ctx context.Context, key string, target entry, spec 
 
 // remove rechecks ownership and group contents immediately before an explicitly permitted deletion.
 func (r *reconciler) remove(ctx context.Context, op operation) error {
+	if op.alreadyDeleted {
+		return r.recordDeletion(op)
+	}
 	if _, err := inspect(ctx, r.api, op.target); err != nil {
 		return err
 	}
@@ -213,12 +227,31 @@ func (r *reconciler) remove(ctx context.Context, op operation) error {
 		}
 	}
 
-	if err := r.api.Delete(ctx, op.target.route()); err != nil {
+	// Ensure the confirmed tombstone fits before making the remote deletion.
+	projected := r.stored
+	projected.Entries = maps.Clone(r.stored.Entries)
+	projected.Pruned = maps.Clone(r.stored.Pruned)
+	delete(projected.Entries, op.key)
+	projected.Pruned[op.key] = op.target
+	if _, err := encodeState(projected); err != nil {
 		return err
 	}
 
+	journal := op.target
+	journal.Deleting = true
+	r.stored.Entries[op.key] = journal
+	if err := saveState(r.filename, r.stored); err != nil {
+		return err
+	}
+	if err := r.api.Delete(ctx, op.target.route()); err != nil {
+		return fmt.Errorf("deletion outcome unresolved; rerun prune to inspect recovery (secrets may require manual resolution): %w", err)
+	}
+	return r.recordDeletion(op)
+}
+
+// recordDeletion makes a confirmed deletion durable and safe to repeat.
+func (r *reconciler) recordDeletion(op operation) error {
 	delete(r.stored.Entries, op.key)
 	r.stored.Pruned[op.key] = op.target
-
 	return saveState(r.filename, r.stored)
 }

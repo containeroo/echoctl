@@ -3,7 +3,9 @@ package declarative
 import (
 	"context"
 	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,4 +70,17 @@ func TestStateGuards(t *testing.T) {
 		require.ErrorContains(t, Apply(context.Background(), api, desiredManifest(), filename, false, io.Discard), "lock state")
 		assert.Empty(t, f.mutations())
 	})
+}
+
+func TestStateSizeLimitPreservesPreviousFile(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "state.json")
+	stored := state{Version: 1, Base: "http://localhost", Entries: map[string]entry{}}
+	require.NoError(t, saveState(filename, stored))
+	before, err := os.ReadFile(filename)
+	require.NoError(t, err)
+	stored.Base = strings.Repeat("a", maxManifestBytes)
+	require.ErrorContains(t, saveState(filename, stored), "state exceeds size limit")
+	after, err := os.ReadFile(filename)
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
 }

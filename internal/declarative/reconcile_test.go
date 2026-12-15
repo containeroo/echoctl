@@ -40,6 +40,8 @@ type fixture struct {
 	writes []string
 	// failCreate simulates an ambiguous creation result.
 	failCreate bool
+	// loseDeleteResponse simulates a deletion committed before its response is lost.
+	loseDeleteResponse bool
 }
 
 func (f *fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +61,10 @@ func (f *fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.writes = append(f.writes, r.Method+" "+path)
 	if r.Method == http.MethodDelete {
 		delete(f.rows, strings.Replace(path, "/admin/groups/", "/groups/", 1))
+		if f.loseDeleteResponse {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -76,6 +82,62 @@ func (f *fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusMethodNotAllowed)
+}
+
+func TestInterruptedPruneRecovery(t *testing.T) {
+	t.Parallel()
+	t.Run("confirms a completed deletion without replaying it", func(t *testing.T) {
+		f := &fixture{loseDeleteResponse: true, rows: map[string]map[string]any{
+			"/groups/" + testGroup: {"id": testGroup, "name": "Infrastructure"},
+		}}
+		api := newFixture(t, f)
+		filename := filepath.Join(t.TempDir(), "state.json")
+		stored := state{Version: 1, Base: api.Base(), Entries: map[string]entry{"infra": {Kind: Group, ID: testGroup}}}
+		require.NoError(t, saveState(filename, stored))
+		manifest := Manifest{Version: 1, Prune: []string{"infra"}}
+
+		require.ErrorContains(t, Apply(t.Context(), api, manifest, filename, true, io.Discard), "outcome unresolved")
+		pending, err := readState(filename, api.Base())
+		require.NoError(t, err)
+		require.True(t, pending.Entries["infra"].Deleting)
+		require.NoError(t, Apply(t.Context(), api, manifest, filename, true, io.Discard))
+		recovered, err := readState(filename, api.Base())
+		require.NoError(t, err)
+		assert.NotContains(t, recovered.Entries, "infra")
+		assert.Equal(t, testGroup, recovered.Pruned["infra"].ID)
+		assert.Len(t, f.mutations(), 1)
+	})
+	t.Run("does not delete a possibly reused secret name", func(t *testing.T) {
+		f := &fixture{rows: map[string]map[string]any{
+			"/groups/" + testGroup:                         {"id": testGroup},
+			"/groups/" + testGroup + "/secrets/credential": {"name": "credential"},
+		}}
+		api := newFixture(t, f)
+		filename := filepath.Join(t.TempDir(), "state.json")
+		stored := state{Version: 1, Base: api.Base(), Entries: map[string]entry{"secret": {Kind: Secret, Group: testGroup, ID: "credential", Deleting: true}}}
+		require.NoError(t, saveState(filename, stored))
+		err := Apply(t.Context(), api, Manifest{Version: 1, Prune: []string{"secret"}}, filename, true, io.Discard)
+		require.ErrorContains(t, err, "may have been reused")
+		assert.Empty(t, f.mutations())
+	})
+	t.Run("retries a still-present UUID resource before its group", func(t *testing.T) {
+		f := &fixture{rows: map[string]map[string]any{
+			"/groups/" + testGroup:                            {"id": testGroup},
+			"/groups/" + testGroup + "/signals/" + testSignal: {"id": testSignal, "group_id": testGroup},
+		}}
+		api := newFixture(t, f)
+		filename := filepath.Join(t.TempDir(), "state.json")
+		stored := state{Version: 1, Base: api.Base(), Entries: map[string]entry{
+			"group":  {Kind: Group, ID: testGroup},
+			"signal": {Kind: Signal, Group: testGroup, ID: testSignal, Deleting: true},
+		}}
+		require.NoError(t, saveState(filename, stored))
+		require.NoError(t, Apply(t.Context(), api, Manifest{Version: 1, Prune: []string{"group", "signal"}}, filename, true, io.Discard))
+		assert.Equal(t, []string{
+			"DELETE /groups/" + testGroup + "/signals/" + testSignal,
+			"DELETE /admin/groups/" + testGroup,
+		}, f.mutations())
+	})
 }
 
 func (f *fixture) read(w http.ResponseWriter, path string) {

@@ -1,12 +1,10 @@
 package declarative
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/containeroo/echoctl/internal/management"
@@ -36,6 +34,8 @@ type operation struct {
 	resource Resource
 	// target identifies the existing resource or the resolved scope when available.
 	target entry
+	// alreadyDeleted marks a journaled deletion confirmed absent during planning.
+	alreadyDeleted bool
 }
 
 // planner builds a read-only plan with dependency references and verified remote identities.
@@ -80,6 +80,7 @@ func buildPlan(ctx context.Context, api *management.Client, manifest Manifest, s
 	}
 
 	for key, identity := range stored.Entries {
+		identity.Deleting = false
 		p.targets[identity] = key
 	}
 
@@ -110,6 +111,9 @@ func (p *planner) desired(ctx context.Context, resource Resource) (operation, er
 	}
 
 	if stored, ok := p.stored.Entries[resource.Key]; ok {
+		if stored.Deleting {
+			return operation{}, errors.New("resource has a pending deletion; resolve it before reconciling")
+		}
 		if !sameResource(stored, target) {
 			return operation{}, errors.New("desired identity differs from state; use a new key instead")
 		}
@@ -308,169 +312,6 @@ func (p *planner) claim(key string, target entry) error {
 	p.targets[target] = key
 
 	return nil
-}
-
-// prunes verifies explicit state-owned removals and orders them after all desired mutations.
-func (p *planner) prunes(ctx context.Context, manifest Manifest, desired []operation) ([]operation, error) {
-	operations := make([]operation, 0, len(manifest.Prune))
-
-	for _, key := range manifest.Prune {
-		target, ok := p.stored.Entries[key]
-		if !ok {
-			if previous, pruned := p.stored.Pruned[key]; pruned {
-				operations = append(operations, operation{action: unchangedAction, key: key, target: previous})
-				continue
-			}
-			return nil, fmt.Errorf("prune %s: not owned by this state", key)
-		}
-
-		if err := p.checkScope(ctx, target); err != nil {
-			return nil, fmt.Errorf("prune %s: %w", key, err)
-		}
-
-		if _, err := inspect(ctx, p.api, target); err != nil {
-			return nil, fmt.Errorf("prune %s: %w", key, err)
-		}
-
-		operations = append(operations, operation{action: deleteAction, key: key, target: target})
-	}
-
-	slices.SortStableFunc(operations, func(a, b operation) int {
-		return cmp.Compare(rank(b.target.Kind), rank(a.target.Kind))
-	})
-
-	if err := p.checkPruneReceivers(desired, operations); err != nil {
-		return nil, err
-	}
-
-	if err := p.checkPruneGroups(ctx, desired, operations); err != nil {
-		return nil, err
-	}
-
-	return operations, nil
-}
-
-// checkPruneGroups refuses implicit cascades of signals, receivers or secrets.
-func (p *planner) checkPruneGroups(ctx context.Context, desired, prunes []operation) error {
-	selected := make(map[entry]bool)
-	for _, op := range prunes {
-		if op.action == deleteAction {
-			selected[op.target] = true
-		}
-	}
-
-	for _, op := range prunes {
-		if op.action != deleteAction || op.target.Kind != Group {
-			continue
-		}
-
-		if err := p.checkGroupPrune(ctx, op.target.ID, desired, selected); err != nil {
-			return fmt.Errorf("prune %s: %w", op.key, err)
-		}
-	}
-	return nil
-}
-
-// checkGroupPrune rejects desired or unselected resources before inspecting the remote group.
-func (p *planner) checkGroupPrune(ctx context.Context, group string, desired []operation, selected map[entry]bool) error {
-	for _, wanted := range desired {
-		if wanted.target.Group == group {
-			return errors.New("cannot prune a group containing a desired resource")
-		}
-	}
-
-	for _, stored := range p.stored.Entries {
-		if stored.Group == group && !selected[stored] {
-			return errors.New("cannot prune a group containing an unselected state resource")
-		}
-	}
-
-	return checkGroupContents(ctx, p.api, group, selected)
-}
-
-// checkGroupContents requires every actual group resource to be explicitly selected for deletion.
-func checkGroupContents(ctx context.Context, api *management.Client, group string, selected map[entry]bool) error {
-	for _, kind := range []Kind{Signal, Receiver, Secret} {
-		if err := checkCollectionContents(ctx, api, group, kind, selected); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// checkCollectionContents checks that each owned resource is selected for deletion.
-func checkCollectionContents(ctx context.Context, api *management.Client, group string, kind Kind, selected map[entry]bool) error {
-	var rows []metadata
-	if err := api.Get(ctx, collection(kind, group), &rows); err != nil {
-		return err
-	}
-
-	for _, row := range rows {
-		if kind == Receiver && row.Global {
-			continue
-		}
-
-		id := row.ID
-		if kind == Secret {
-			id = row.Name
-		}
-
-		target := entry{
-			Kind:  kind,
-			Group: group,
-			ID:    id,
-		}
-		if !selected[target] {
-			return errors.New("group contains resources not explicitly selected for pruning")
-		}
-	}
-
-	return nil
-}
-
-// printPlan writes only operation names, identities and local keys, never resource input values.
-func printPlan(output io.Writer, operations []operation) error {
-	if _, err := fmt.Fprintln(output, "Resource plan:"); err != nil {
-		return err
-	}
-
-	changes := 0
-	for _, op := range operations {
-		if err := printOperation(output, op); err != nil {
-			return err
-		}
-		if op.action != unchangedAction {
-			changes++
-		}
-	}
-
-	_, err := fmt.Fprintf(output, "%d change(s), %d unchanged\n", changes, len(operations)-changes)
-
-	return err
-}
-
-// printOperation writes one operation with its identity and relevant pruning notices.
-func printOperation(output io.Writer, op operation) error {
-	note := ""
-	if op.action == deleteAction {
-		note = " (requires --prune)"
-	}
-
-	if op.action == unchangedAction && op.resource.Key == "" {
-		note = " (already pruned)"
-	}
-
-	if op.action == deleteAction && op.target.Kind == Group {
-		note += " (also removes group memberships and tokens)"
-	}
-
-	identity := op.target.ID
-	if identity != "" {
-		identity = " [" + identity + "]"
-	}
-
-	_, err := fmt.Fprintf(output, "  %-9s %-8s %s%s%s\n", op.action, op.target.Kind, op.key, identity, note)
-	return err
 }
 
 // checkReceiverReferences verifies explicitly addressed receivers are visible in the intended scope.
