@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/containeroo/echo/pkg/ascii"
 	"github.com/containeroo/echo/pkg/protocol"
@@ -76,22 +76,15 @@ func Load(filename string) (Manifest, error) {
 		return Manifest{}, errors.New("cannot read manifest or manifest exceeds size limit")
 	}
 
-	return decodeManifest(strings.NewReader(string(data)))
+	return decodeManifest(data)
 }
 
 // decodeManifest rejects unknown envelope fields and multiple documents.
-func decodeManifest(reader io.Reader) (Manifest, error) {
-	decoder := yaml.NewDecoder(reader)
-	decoder.KnownFields(true)
-
+func decodeManifest(data []byte) (Manifest, error) {
 	var manifest Manifest
 
-	if err := decoder.Decode(&manifest); err != nil {
-		return Manifest{}, errors.New("invalid manifest YAML or unknown manifest field")
-	}
-
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return Manifest{}, errors.New("manifest must contain exactly one document")
+	if err := yaml.Load(data, &manifest, yaml.WithKnownFields(), yaml.WithUniqueKeys()); err != nil {
+		return Manifest{}, errors.New("invalid manifest YAML, unknown or duplicate field, or multiple documents")
 	}
 
 	if err := manifest.validate(); err != nil {

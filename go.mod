@@ -6,5 +6,7 @@ require (
 	github.com/containeroo/echo v0.23.0
 	github.com/containeroo/tinyflags v0.18.0
 	github.com/stretchr/testify v1.12.1
-	go.yaml.in/yaml/v3 v3.0.6
+	go.yaml.in/yaml/v4 v4.0.0
 )
+
+require go.yaml.in/yaml/v3 v3.0.5 // indirect

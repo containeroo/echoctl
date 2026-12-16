@@ -11,7 +11,7 @@ import (
 func TestDecodeManifest(t *testing.T) {
 	t.Run("YAML references and credential environment", func(t *testing.T) {
 		t.Setenv("BACKUP_TOKEN", strings.Repeat("a", 32))
-		manifest, err := decodeManifest(strings.NewReader(`version: 1
+		manifest, err := decodeManifest([]byte(`version: 1
 resources:
   - key: infra
     kind: Group
@@ -30,20 +30,48 @@ resources:
 	t.Run("rejects unknown envelope fields", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := decodeManifest(strings.NewReader("version: 1\nresources: []\nunknown: true\n"))
+		_, err := decodeManifest([]byte("version: 1\nresources: []\nunknown: true\n"))
 		require.Error(t, err)
 	})
 
 	t.Run("rejects multiple documents", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := decodeManifest(strings.NewReader("version: 1\nresources: []\n---\nversion: 1\nresources: []\n"))
+		_, err := decodeManifest([]byte("version: 1\nresources: []\n---\nversion: 1\nresources: []\n"))
 		require.Error(t, err)
+	})
+
+	t.Run("rejects duplicate keys", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := decodeManifest([]byte("version: 1\nversion: 1\nresources: []\n"))
+		require.Error(t, err)
+	})
+
+	t.Run("rejects duplicate nested keys", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := decodeManifest([]byte(`version: 1
+resources:
+  - key: infra
+    kind: Group
+    spec: {name: Infrastructure, name: Other}
+`))
+		require.Error(t, err)
+	})
+
+	t.Run("accepts JSON manifests", func(t *testing.T) {
+		t.Parallel()
+
+		manifest, err := decodeManifest([]byte(`{"version":1,"resources":[{"key":"infra","kind":"Group","spec":{"name":"Infrastructure"}}]}`))
+		require.NoError(t, err)
+		require.Len(t, manifest.Resources, 1)
+		assert.Equal(t, "Infrastructure", manifest.Resources[0].Spec["name"])
 	})
 
 	t.Run("rejects invalid duration", func(t *testing.T) {
 		t.Parallel()
-		_, err := decodeManifest(strings.NewReader(`version: 1
+		_, err := decodeManifest([]byte(`version: 1
 resources:
   - key: backup
     kind: Signal
@@ -55,7 +83,7 @@ resources:
 
 	t.Run("rejects unknown receiver reference", func(t *testing.T) {
 		t.Parallel()
-		_, err := decodeManifest(strings.NewReader(`version: 1
+		_, err := decodeManifest([]byte(`version: 1
 resources:
   - key: backup
     kind: Signal
