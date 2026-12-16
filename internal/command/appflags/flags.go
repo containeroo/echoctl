@@ -125,6 +125,7 @@ func RegisterRunID(command *tinyflags.Command, required bool) *string {
 	if required {
 		flag.Required()
 	}
+
 	return flag.Validate(func(id string) error {
 		if !required && id == "" {
 			return nil

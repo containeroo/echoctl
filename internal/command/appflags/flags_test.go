@@ -27,6 +27,7 @@ func TestRegisterReporting(t *testing.T) {
 		assert.Equal(t, client.DefaultRetryInitialDelay, *flags.RetryInitialDelay)
 		assert.Equal(t, client.DefaultRetryMaxDelay, *flags.RetryMaxDelay)
 		assert.Equal(t, client.DefaultReportTimeout, *flags.ReportTimeout)
+
 		_, err := flags.Client()
 		require.NoError(t, err)
 	})
@@ -41,6 +42,7 @@ func TestRegisterReporting(t *testing.T) {
 		}))
 		assert.True(t, *flags.AllowInsecureHTTP)
 		assert.Equal(t, 2*time.Second, *flags.RequestTimeout)
+
 		_, err := flags.Client()
 		require.NoError(t, err)
 	})
@@ -56,6 +58,7 @@ func TestRegisterReporting(t *testing.T) {
 		t.Parallel()
 		cmd := tinyflags.NewCommand("ping", tinyflags.ContinueOnError)
 		RegisterReporting(cmd, "echoctl/test")
+
 		err := cmd.Parse([]string{"--ping-url", "https://echo.example.com/ping/job", "--ping-token", "private-secret"})
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "private-secret")

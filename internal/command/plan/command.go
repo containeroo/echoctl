@@ -25,6 +25,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 		if err != nil {
 			return err
 		}
+
 		api, err := connection.Client()
 		if err != nil {
 			return err

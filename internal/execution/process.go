@@ -38,6 +38,7 @@ func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan o
 		if ctx.Err() != nil {
 			return 1, ctx.Err()
 		}
+
 		return startupExitCode(err), err
 	}
 
@@ -50,6 +51,7 @@ func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan o
 
 	// An output-copy failure is worth reporting, but must not replace the child's status.
 	var exit *exec.ExitError
+
 	if waitErr != nil && !errors.As(waitErr, &exit) {
 		_, _ = fmt.Fprintf(j.options.Stderr, "echoctl: wait for command: %v\n", waitErr)
 	}
@@ -62,6 +64,7 @@ func startupExitCode(err error) int {
 	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return 127
 	}
+
 	return 126
 }
 

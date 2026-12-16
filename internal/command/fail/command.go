@@ -28,6 +28,7 @@ func Register(root *tinyflags.Command, userAgent string) {
 		if err != nil {
 			return err
 		}
+
 		if *code == 0 {
 			return api.Fail(ctx, *runID, *message)
 		}

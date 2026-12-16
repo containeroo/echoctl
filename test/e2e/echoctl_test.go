@@ -36,7 +36,7 @@ func adminToken(t *testing.T, base string) string {
 		if err != nil {
 			return false
 		}
-		defer resp.Body.Close()
+		defer resp.Body.Close() // nolint:errcheck
 		return resp.StatusCode == http.StatusOK && resp.Request.URL.Path == "/setup"
 	}, 90*time.Second, 250*time.Millisecond, "Echo setup unavailable")
 	post := func(path string, values url.Values) (string, string) {
@@ -48,9 +48,11 @@ func adminToken(t *testing.T, base string) string {
 		// Match the configured public origin while dialing the random host port.
 		req.Header.Set("Origin", "http://localhost:8080")
 		req.Host = "localhost:8080"
+
 		resp, err := client.Do(req)
 		require.NoError(t, err)
-		defer resp.Body.Close()
+		defer resp.Body.Close() // nolint:errcheck
+
 		body, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)
 		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, path)
@@ -130,13 +132,15 @@ func (f fixture) historyURL(t *testing.T) string {
 // events counts persisted events of a given kind independently of CLI output.
 func (f fixture) events(t *testing.T, kind string) int {
 	t.Helper()
+
 	req, err := http.NewRequestWithContext(t.Context(), "GET", f.history, nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+f.token)
 	client := &http.Client{Timeout: 5 * time.Second}
+
 	resp, err := client.Do(req)
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer resp.Body.Close() // nolint:errcheck
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	var rows []struct{ Kind string }
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&rows))
@@ -157,6 +161,7 @@ func TestEchoctl(t *testing.T) {
 	require.NotEmpty(t, os.Getenv("E2E_SETUP_TOKEN"))
 	token := adminToken(t, base)
 	dir := t.TempDir()
+
 	manifest, err := filepath.Abs("resources.yaml")
 	require.NoError(t, err)
 

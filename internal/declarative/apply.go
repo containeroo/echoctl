@@ -143,6 +143,7 @@ func (r *reconciler) payload(op operation) (map[string]any, error) {
 			if err != nil {
 				return nil, err
 			}
+
 			spec[field] = ids
 		}
 	}
@@ -175,17 +176,21 @@ func (r *reconciler) create(ctx context.Context, key string, target entry, spec 
 	acknowledged := target
 	acknowledged.ID = strings.Repeat("a", 64)
 	projected.Entries[key] = acknowledged
+
 	if _, err := encodeState(projected); err != nil {
 		return entry{}, err
 	}
+
 	target.Pending = true
 	delete(r.stored.Pruned, key)
 	r.stored.Entries[key] = target
+
 	if err := saveState(r.filename, r.stored); err != nil {
 		return entry{}, err
 	}
 
 	var result metadata
+
 	if err := r.api.Create(ctx, collection(target.Kind, target.Group), spec, &result); err != nil {
 		return entry{}, fmt.Errorf("creation outcome unresolved; inspect Echo and recover state before retrying: %w", err)
 	}
@@ -205,6 +210,7 @@ func (r *reconciler) create(ctx context.Context, key string, target entry, spec 
 	}
 
 	r.stored.Entries[key] = target
+
 	if err := saveState(r.filename, r.stored); err != nil {
 		return entry{}, fmt.Errorf("creation acknowledged but saving state failed; inspect Echo before retrying: %w", err)
 	}
@@ -217,6 +223,7 @@ func (r *reconciler) remove(ctx context.Context, op operation) error {
 	if op.alreadyDeleted {
 		return r.recordDeletion(op)
 	}
+
 	if _, err := inspect(ctx, r.api, op.target); err != nil {
 		return err
 	}
@@ -233,6 +240,7 @@ func (r *reconciler) remove(ctx context.Context, op operation) error {
 	projected.Pruned = maps.Clone(r.stored.Pruned)
 	delete(projected.Entries, op.key)
 	projected.Pruned[op.key] = op.target
+
 	if _, err := encodeState(projected); err != nil {
 		return err
 	}
@@ -240,12 +248,15 @@ func (r *reconciler) remove(ctx context.Context, op operation) error {
 	journal := op.target
 	journal.Deleting = true
 	r.stored.Entries[op.key] = journal
+
 	if err := saveState(r.filename, r.stored); err != nil {
 		return err
 	}
+
 	if err := r.api.Delete(ctx, op.target.route()); err != nil {
 		return fmt.Errorf("deletion outcome unresolved; rerun prune to inspect recovery (secrets may require manual resolution): %w", err)
 	}
+
 	return r.recordDeletion(op)
 }
 

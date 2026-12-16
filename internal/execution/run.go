@@ -166,6 +166,7 @@ func (j invocation) runChild(ctx context.Context, signals <-chan os.Signal, inte
 
 	cmd := j.command(ctx, capture)
 	interval := j.options.HeartbeatInterval
+
 	if startErr != nil {
 		interval = 0
 	}

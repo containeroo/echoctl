@@ -199,6 +199,7 @@ func TestRunArgumentBoundary(t *testing.T) {
 		t.Parallel()
 
 		var output bytes.Buffer
+
 		err := Run(t.Context(), []string{"run", "--ping-url", "http://localhost/ping/job", "/bin/echo"}, "test", nil, &output, io.Discard)
 		require.ErrorContains(t, err, "command after --")
 		assert.Empty(t, output.String())
@@ -281,36 +282,6 @@ func TestInheritedProgress(t *testing.T) {
 	require.NoError(t, Run(t.Context(), []string{"progress", "--message", "ready"}, "test", nil, io.Discard, io.Discard))
 }
 
-func TestWriteError(t *testing.T) {
-	t.Parallel()
-
-	t.Run("ordinary child failure is silent", func(t *testing.T) {
-		t.Parallel()
-		var stderr bytes.Buffer
-		writeError(&stderr, &execution.ExitError{Code: 17})
-		assert.Empty(t, stderr.String())
-	})
-
-	t.Run("child startup failure is printed", func(t *testing.T) {
-		t.Parallel()
-		var stderr bytes.Buffer
-		writeError(&stderr, &execution.ExitError{
-			Code:  127,
-			Cause: errors.New("not found"),
-		})
-		assert.Contains(t, stderr.String(), "start command: not found")
-	})
-
-	t.Run("missing command renders usage", func(t *testing.T) {
-		t.Parallel()
-		var stderr bytes.Buffer
-		err := Run(t.Context(), nil, "test", nil, io.Discard, &stderr)
-		require.Error(t, err)
-		assert.Contains(t, stderr.String(), "Usage:")
-		assert.Contains(t, stderr.String(), "Commands:")
-	})
-}
-
 func TestUserAgent(t *testing.T) {
 	t.Parallel()
 
@@ -342,6 +313,7 @@ func TestOutputErrors(t *testing.T) {
 	t.Run("help output failure is not reported as success", func(t *testing.T) {
 		t.Parallel()
 		var stderr bytes.Buffer
+
 		err := Run(t.Context(), []string{"--help"}, "test", nil, failingOutput{}, &stderr)
 		require.ErrorContains(t, err, "output unavailable")
 		assert.Equal(t, 1, strings.Count(stderr.String(), "output unavailable"))

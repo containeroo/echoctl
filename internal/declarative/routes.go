@@ -66,6 +66,7 @@ func (e entry) readRoute() string {
 // inspect verifies that a resource exists, is not deployment-managed and has the expected ownership.
 func inspect(ctx context.Context, api *management.Client, target entry) (metadata, error) {
 	var remote metadata
+
 	if err := api.Get(ctx, target.readRoute(), &remote); err != nil {
 		return metadata{}, err
 	}

@@ -17,8 +17,10 @@ func TestTailBuffer(t *testing.T) {
 		t.Parallel()
 
 		buffer := tailBuffer{limit: 5}
+
 		_, err := buffer.Write([]byte("1234"))
 		require.NoError(t, err)
+
 		_, err = buffer.Write([]byte("5678"))
 		require.NoError(t, err)
 
@@ -30,6 +32,7 @@ func TestTailBuffer(t *testing.T) {
 
 		buffer := tailBuffer{limit: protocol.MaxMessageBytes}
 		input := strings.Repeat("x", 10000) + "\xff\x00\x1b\né"
+
 		n, err := buffer.Write([]byte(input))
 		require.NoError(t, err)
 

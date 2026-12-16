@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -20,17 +21,11 @@ import (
 	"github.com/containeroo/echoctl/internal/command/start"
 	"github.com/containeroo/echoctl/internal/command/success"
 	"github.com/containeroo/echoctl/internal/command/validate"
+	"github.com/containeroo/echoctl/internal/execution"
 )
 
 // Run parses and executes one echoctl command.
 func Run(ctx context.Context, args []string, version string, stdin io.Reader, stdout, stderr io.Writer) error {
-	if stdout == nil {
-		stdout = io.Discard
-	}
-	if stderr == nil {
-		stderr = io.Discard
-	}
-
 	root := tinyflags.NewCommand("echoctl", tinyflags.ContinueOnError).RequireCommand()
 	root.Version(version)
 	root.EnvPrefix("ECHOCTL_")
@@ -53,32 +48,30 @@ func Run(ctx context.Context, args []string, version string, stdin io.Reader, st
 
 	runner, err := root.ParseRunner(args)
 	if err != nil {
-		return handleParseError(stdout, stderr, err)
+		if tinyflags.IsHelpRequested(err) || tinyflags.IsVersionRequested(err) {
+			if _, err := fmt.Fprint(stdout, err.Error()); err != nil {
+				_, _ = fmt.Fprintln(stderr, err)
+				return err
+			}
+
+			return nil
+		}
+
+		_, _ = fmt.Fprintln(stderr, err)
+		return err
 	}
 
 	err = runner.Run(ctx)
-	writeError(stderr, err)
-	return err
-}
-
-// handleParseError renders informational output or a parse failure exactly once.
-func handleParseError(stdout, stderr io.Writer, err error) error {
-	if tinyflags.IsHelpRequested(err) || tinyflags.IsVersionRequested(err) {
-		if _, writeErr := fmt.Fprint(stdout, err.Error()); writeErr != nil {
-			writeError(stderr, writeErr)
-			return writeErr
-		}
+	if err == nil {
 		return nil
 	}
-	if tinyflags.IsCommandRequired(err) {
-		help, _ := tinyflags.HelpText(err)
-		if help != "" {
-			// Retain the parse error even if stderr is unavailable.
-			_, _ = fmt.Fprint(stderr, help)
-			return err
-		}
+
+	// Ordinary child failures are communicated by their exit status, not an extra diagnostic.
+	if exit, ok := errors.AsType[*execution.ExitError](err); ok && exit.Cause == nil {
+		return err
 	}
-	writeError(stderr, err)
+
+	_, _ = fmt.Fprintln(stderr, err)
 	return err
 }
 

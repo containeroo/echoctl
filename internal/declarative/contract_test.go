@@ -20,6 +20,7 @@ func TestEchoAPIContract(t *testing.T) {
 	if base == "" || token == "" {
 		t.Skip("set ECHOCTL_TEST_API_URL and ECHOCTL_TEST_API_TOKEN for a disposable Echo instance")
 	}
+
 	api, err := management.New(base, token, "echoctl-contract-test", 10*time.Second, false)
 	require.NoError(t, err)
 	filename := filepath.Join(t.TempDir(), "state.json")
@@ -34,6 +35,7 @@ func TestEchoAPIContract(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cleanup := Manifest{Version: 1, Prune: []string{"signal", "receiver", "group"}}
+
 		if err := Apply(ctx, api, cleanup, filename, true, io.Discard); err != nil {
 			t.Errorf("clean up contract resources: %v", err)
 		}

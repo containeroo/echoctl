@@ -16,6 +16,7 @@ func printPlan(output io.Writer, operations []operation) error {
 		if err := printOperation(output, op); err != nil {
 			return err
 		}
+
 		if op.action != unchangedAction {
 			changes++
 		}

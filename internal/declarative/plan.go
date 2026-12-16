@@ -90,6 +90,7 @@ func buildPlan(ctx context.Context, api *management.Client, manifest Manifest, s
 		if err != nil {
 			return nil, fmt.Errorf("resource %s: %w", resource.Key, err)
 		}
+
 		operations = append(operations, op)
 	}
 
@@ -139,6 +140,7 @@ func (p *planner) desired(ctx context.Context, resource Resource) (operation, er
 		if err := p.checkCreate(ctx, resource, target); err != nil {
 			return operation{}, err
 		}
+
 		return op, nil
 	}
 
@@ -192,6 +194,7 @@ func (p *planner) checkScope(ctx context.Context, target entry) error {
 	}
 
 	var group metadata
+
 	if err := p.api.Get(ctx, "/groups/"+target.Group, &group); err != nil {
 		return err
 	}
@@ -211,6 +214,7 @@ func (p *planner) checkAdminScope(ctx context.Context) error {
 	}
 
 	var groups []metadata
+
 	if err := p.api.Get(ctx, "/admin/groups", &groups); err != nil {
 		return err
 	}
@@ -235,6 +239,7 @@ func (p *planner) checkCreate(ctx context.Context, resource Resource, target ent
 	}
 
 	target.ID = text(resource.Spec, "name")
+
 	if err := p.claim(resource.Key, target); err != nil {
 		return err
 	}
@@ -244,6 +249,7 @@ func (p *planner) checkCreate(ctx context.Context, resource Resource, target ent
 	}
 
 	var remote metadata
+
 	err := p.api.Get(ctx, target.readRoute(), &remote)
 	if management.IsNotFound(err) {
 		return nil
@@ -331,6 +337,7 @@ func (p *planner) checkReceiverReferences(ctx context.Context, resource Resource
 		}
 
 		var remote metadata
+
 		if err := p.api.Get(ctx, collection(Receiver, scope)+"/"+id, &remote); err != nil {
 			return err
 		}

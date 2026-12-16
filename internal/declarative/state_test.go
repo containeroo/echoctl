@@ -63,6 +63,7 @@ func TestStateGuards(t *testing.T) {
 		f := &fixture{}
 		api := newFixture(t, f)
 		filename := filepath.Join(t.TempDir(), "state.json")
+
 		unlock, err := lockState(filename)
 		require.NoError(t, err)
 		defer unlock()
@@ -76,10 +77,12 @@ func TestStateSizeLimitPreservesPreviousFile(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "state.json")
 	stored := state{Version: 1, Base: "http://localhost", Entries: map[string]entry{}}
 	require.NoError(t, saveState(filename, stored))
+
 	before, err := os.ReadFile(filename)
 	require.NoError(t, err)
 	stored.Base = strings.Repeat("a", maxManifestBytes)
 	require.ErrorContains(t, saveState(filename, stored), "state exceeds size limit")
+
 	after, err := os.ReadFile(filename)
 	require.NoError(t, err)
 	assert.Equal(t, before, after)

@@ -131,6 +131,7 @@ func validateGroup(spec map[string]any) error {
 	}); err != nil {
 		return err
 	}
+
 	return requireText(spec, "name", 128)
 }
 
@@ -319,6 +320,7 @@ func validateSchedule(spec map[string]any) error {
 		if err != nil || duration <= 0 {
 			return errors.New("every must be a positive Go duration")
 		}
+
 		return nil
 	}
 
@@ -353,6 +355,7 @@ func validateDurations(spec map[string]any) error {
 		if err != nil || duration < 0 {
 			return fmt.Errorf("%s must be a nonnegative Go duration", field)
 		}
+
 		limits[field] = duration
 	}
 

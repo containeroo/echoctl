@@ -21,6 +21,7 @@ func Register(root *tinyflags.Command, userAgent string) {
 		if err != nil {
 			return err
 		}
+
 		return api.Ping(ctx)
 	})
 }

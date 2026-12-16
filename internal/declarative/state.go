@@ -63,6 +63,7 @@ func readState(filename, base string) (state, error) {
 	decoder.DisallowUnknownFields()
 
 	var stored state
+
 	if err := decoder.Decode(&stored); err != nil {
 		return state{}, errors.New("invalid state file")
 	}
@@ -166,6 +167,7 @@ func saveState(filename string, stored state) error {
 	if err != nil {
 		return err
 	}
+
 	dir := filepath.Dir(filename)
 
 	file, err := os.CreateTemp(dir, ".echoctl-state-*")
@@ -206,9 +208,11 @@ func encodeState(stored state) ([]byte, error) {
 	var data bytes.Buffer
 	encoder := json.NewEncoder(&data)
 	encoder.SetIndent("", "  ")
+
 	if err := encoder.Encode(stored); err != nil {
 		return nil, err
 	}
+
 	if data.Len() > maxManifestBytes {
 		return nil, errors.New("state exceeds size limit; use a separate state file for new resources")
 	}
@@ -218,6 +222,7 @@ func encodeState(stored state) ([]byte, error) {
 // lockState prevents two local apply operations from modifying the same state concurrently.
 func lockState(filename string) (func(), error) {
 	lock := filename + ".lock"
+
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		return nil, fmt.Errorf("lock state (another apply may be running): %w", err)
 	}

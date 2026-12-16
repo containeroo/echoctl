@@ -19,8 +19,10 @@ func TestClient(t *testing.T) {
 
 	t.Run("requires HTTPS and separates API credentials", func(t *testing.T) {
 		t.Parallel()
+
 		_, err := New("http://example.org", token, "test", time.Second, false)
 		require.ErrorContains(t, err, "requires HTTPS")
+
 		_, err = New("https://example.org", strings.Repeat("a", 32), "test", time.Second, false)
 		require.ErrorContains(t, err, "management token")
 	})
@@ -36,6 +38,7 @@ func TestClient(t *testing.T) {
 			w.WriteHeader(http.StatusTemporaryRedirect)
 		}))
 		defer server.Close()
+
 		api, err := New(server.URL+"/prefix", token, "test", time.Second, false)
 		require.NoError(t, err)
 		var result map[string]any
@@ -51,8 +54,10 @@ func TestClient(t *testing.T) {
 			http.Error(w, "private-response", http.StatusServiceUnavailable)
 		}))
 		defer server.Close()
+
 		api, err := New(server.URL, token, "test", time.Second, false)
 		require.NoError(t, err)
+
 		err = api.Update(context.Background(), "/admin/groups/example", map[string]string{"name": "Infrastructure"})
 		require.ErrorContains(t, err, "HTTP 503")
 		assert.NotContains(t, err.Error(), "private-response")

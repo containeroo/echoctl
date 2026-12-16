@@ -29,12 +29,14 @@ resources:
 
 	t.Run("rejects unknown envelope fields", func(t *testing.T) {
 		t.Parallel()
+
 		_, err := decodeManifest(strings.NewReader("version: 1\nresources: []\nunknown: true\n"))
 		require.Error(t, err)
 	})
 
 	t.Run("rejects multiple documents", func(t *testing.T) {
 		t.Parallel()
+
 		_, err := decodeManifest(strings.NewReader("version: 1\nresources: []\n---\nversion: 1\nresources: []\n"))
 		require.Error(t, err)
 	})

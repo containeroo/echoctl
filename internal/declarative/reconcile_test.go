@@ -97,10 +97,12 @@ func TestInterruptedPruneRecovery(t *testing.T) {
 		manifest := Manifest{Version: 1, Prune: []string{"infra"}}
 
 		require.ErrorContains(t, Apply(t.Context(), api, manifest, filename, true, io.Discard), "outcome unresolved")
+
 		pending, err := readState(filename, api.Base())
 		require.NoError(t, err)
 		require.True(t, pending.Entries["infra"].Deleting)
 		require.NoError(t, Apply(t.Context(), api, manifest, filename, true, io.Discard))
+
 		recovered, err := readState(filename, api.Base())
 		require.NoError(t, err)
 		assert.NotContains(t, recovered.Entries, "infra")
@@ -116,6 +118,7 @@ func TestInterruptedPruneRecovery(t *testing.T) {
 		filename := filepath.Join(t.TempDir(), "state.json")
 		stored := state{Version: 1, Base: api.Base(), Entries: map[string]entry{"secret": {Kind: Secret, Group: testGroup, ID: "credential", Deleting: true}}}
 		require.NoError(t, saveState(filename, stored))
+
 		err := Apply(t.Context(), api, Manifest{Version: 1, Prune: []string{"secret"}}, filename, true, io.Discard)
 		require.ErrorContains(t, err, "may have been reused")
 		assert.Empty(t, f.mutations())
@@ -214,6 +217,7 @@ func newFixture(t *testing.T, f *fixture) *management.Client {
 	}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
+
 	api, err := management.New(server.URL+"/prefix", "echo_"+strings.Repeat("A", 43), "echoctl/test", time.Second, false)
 	require.NoError(t, err)
 	return api
@@ -254,12 +258,15 @@ func TestReconcile(t *testing.T) {
 		assert.Equal(t, []string{
 			"POST /admin/groups", "POST /groups/" + testGroup + "/secrets", "POST /groups/" + testGroup + "/receivers", "POST /groups/" + testGroup + "/signals",
 		}, f.mutations())
+
 		stored, err := readState(filename, api.Base())
 		require.NoError(t, err)
 		assert.Equal(t, testSignal, stored.Entries["backup"].ID)
+
 		data, err := os.ReadFile(filename)
 		require.NoError(t, err)
 		assert.NotContains(t, string(data), "private-value")
+
 		info, err := os.Stat(filename)
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())

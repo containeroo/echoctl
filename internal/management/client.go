@@ -137,6 +137,7 @@ func (c *Client) request(ctx context.Context, method, route string, input, out a
 	var body []byte
 	if input != nil {
 		var err error
+
 		body, err = json.Marshal(input)
 		if err != nil || len(body) > maxRequestBytes {
 			return errors.New("invalid or oversized resource request")
@@ -161,6 +162,7 @@ func (c *Client) request(ctx context.Context, method, route string, input, out a
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+
 		return errors.New("resource request failed (network error or timeout)")
 	}
 	defer resp.Body.Close() // nolint:errcheck

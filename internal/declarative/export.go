@@ -47,6 +47,7 @@ func Export(ctx context.Context, api *management.Client, group string, global bo
 	if err != nil {
 		return err
 	}
+
 	result := inventory{
 		Version: 1,
 		Kind:    "Inventory",
@@ -80,6 +81,7 @@ func Export(ctx context.Context, api *management.Client, group string, global bo
 		if err != nil {
 			return err
 		}
+
 		result.Global = &scope
 	}
 
@@ -102,6 +104,7 @@ func exportGroups(ctx context.Context, api *management.Client, group string) ([]
 	}
 
 	var raw json.RawMessage
+
 	if err := api.Get(ctx, "/groups/"+group, &raw); err != nil {
 		return nil, err
 	}

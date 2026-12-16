@@ -19,6 +19,7 @@ func (p *planner) prunes(ctx context.Context, manifest Manifest, desired []opera
 		if err != nil {
 			return nil, fmt.Errorf("prune %s: %w", key, err)
 		}
+
 		operations = append(operations, op)
 	}
 
@@ -49,6 +50,7 @@ func (p *planner) planPrune(ctx context.Context, key string) (operation, error) 
 
 	deleting := target.Deleting
 	target.Deleting = false
+
 	if err := p.checkScope(ctx, target); err != nil {
 		return operation{}, err
 	}
@@ -58,6 +60,7 @@ func (p *planner) planPrune(ctx context.Context, key string) (operation, error) 
 	if err != nil && !absent {
 		return operation{}, err
 	}
+
 	if deleting && !absent && target.Kind == Secret {
 		return operation{}, errors.New("pending secret deletion requires manual recovery; its name may have been reused")
 	}
@@ -116,6 +119,7 @@ func checkGroupContents(ctx context.Context, api *management.Client, group strin
 // checkCollectionContents checks that each owned resource is selected for deletion.
 func checkCollectionContents(ctx context.Context, api *management.Client, group string, kind Kind, selected map[entry]bool) error {
 	var rows []metadata
+
 	if err := api.Get(ctx, collection(kind, group), &rows); err != nil {
 		return err
 	}

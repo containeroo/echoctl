@@ -51,6 +51,7 @@ func heartbeatLoop(ctx context.Context, reporter Reporter, id string, interval t
 			if ctx.Err() != nil {
 				return result
 			}
+
 			err := reporter.Heartbeat(ctx, id)
 			if err != nil && ctx.Err() == nil {
 				result.count++

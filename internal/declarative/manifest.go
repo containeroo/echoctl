@@ -85,6 +85,7 @@ func decodeManifest(reader io.Reader) (Manifest, error) {
 	decoder.KnownFields(true)
 
 	var manifest Manifest
+
 	if err := decoder.Decode(&manifest); err != nil {
 		return Manifest{}, errors.New("invalid manifest YAML or unknown manifest field")
 	}
