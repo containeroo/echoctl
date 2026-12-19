@@ -23,9 +23,9 @@ const (
 // ReportingFlags holds parsed settings for a signal-scoped reporting client.
 type ReportingFlags struct {
 	// PingURL identifies the signal's base ping endpoint.
-	PingURL *string
+	PingURL *tinyflags.Secret
 	// PingToken optionally authenticates reports to the signal.
-	PingToken *string
+	PingToken *tinyflags.Secret
 	// RequestTimeout bounds each request independently.
 	RequestTimeout *time.Duration
 	// MaxRetries limits additional attempts per report.
@@ -49,16 +49,15 @@ func RegisterReporting(command *tinyflags.Command, userAgent string) ReportingFl
 
 	flags := ReportingFlags{
 		userAgent: userAgent,
-		PingURL: command.String("ping-url", "", "Signal ping URL, including /ping/<id>").
+		PingURL: command.Secret("ping-url", tinyflags.Secret{}, "Signal ping URL, including /ping/<id>").
 			Section(sectionConnection).
 			Placeholder("URL").
 			Required().
 			NotBlank().
 			Value(),
-		PingToken: command.String("ping-token", "", "Optional signal bearer token (32–256 URL-safe ASCII characters)").
+		PingToken: command.Secret("ping-token", tinyflags.Secret{}, "Optional signal bearer token (32–256 URL-safe ASCII characters)").
 			Section(sectionConnection).
 			Placeholder("SECRET").
-			OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).
 			Value(),
 		RequestTimeout: command.Duration("request-timeout", client.DefaultRequestTimeout, "Timeout for each reporting attempt").
 			Section(sectionConnection).
@@ -114,7 +113,7 @@ func (f ReportingFlags) clientOptions() []client.Option {
 
 // Client constructs a reporting client after command parsing.
 func (f ReportingFlags) Client() (*client.Client, error) {
-	return client.New(*f.PingURL, *f.PingToken, f.clientOptions()...)
+	return client.New(f.PingURL.Reveal(), f.PingToken.Reveal(), f.clientOptions()...)
 }
 
 // RegisterRunID registers a correlation identifier with the command's requiredness policy.

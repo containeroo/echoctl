@@ -11,9 +11,9 @@ import (
 // ManagementFlags holds connection settings for the REST resource API, not the ping API.
 type ManagementFlags struct {
 	// URL is the deployment URL, including its optional route prefix.
-	URL *string
+	URL *tinyflags.Secret
 	// Token authenticates resource requests.
-	Token *string
+	Token *tinyflags.Secret
 	// Timeout bounds each management request.
 	Timeout *time.Duration
 	// AllowInsecureHTTP enables explicitly trusted remote HTTP connections.
@@ -29,17 +29,16 @@ func RegisterManagement(command *tinyflags.Command, userAgent string) Management
 
 	flags := ManagementFlags{
 		userAgent: userAgent,
-		URL: command.String("api-url", "", "Echo deployment URL, including any route prefix").
+		URL: command.Secret("api-url", tinyflags.Secret{}, "Echo deployment URL, including any route prefix").
 			Section(sectionConnection).
 			Placeholder("URL").
 			Required().
 			NotBlank().
 			Value(),
-		Token: command.String("api-token", "", "Echo management API bearer token").
+		Token: command.Secret("api-token", tinyflags.Secret{}, "Echo management API bearer token").
 			Section(sectionConnection).
 			Placeholder("SECRET").
 			Required().
-			OverriddenValueMaskFn(tinyflags.MaskFirstLastLimit(5)).
 			Value(),
 		Timeout: command.Duration("api-timeout", 15*time.Second, "Timeout per resource API request").
 			Section(sectionConnection).
@@ -62,7 +61,7 @@ func (f ManagementFlags) validate() error {
 
 // Client creates the management transport from parsed flags.
 func (f ManagementFlags) Client() (*management.Client, error) {
-	return management.New(*f.URL, *f.Token, f.userAgent, *f.Timeout, *f.AllowInsecureHTTP)
+	return management.New(f.URL.Reveal(), f.Token.Reveal(), f.userAgent, *f.Timeout, *f.AllowInsecureHTTP)
 }
 
 // RegisterManifest adds the required local desired configuration file.

@@ -21,7 +21,7 @@ func TestRegisterReporting(t *testing.T) {
 		cmd := tinyflags.NewCommand("ping", tinyflags.ContinueOnError)
 		flags := RegisterReporting(cmd, "echoctl/test")
 		require.NoError(t, cmd.Parse([]string{"--ping-url", "https://echo.example.com/ping/job"}))
-		assert.Empty(t, *flags.PingToken)
+		assert.True(t, flags.PingToken.IsZero())
 		assert.Equal(t, client.DefaultRequestTimeout, *flags.RequestTimeout)
 		assert.Equal(t, client.DefaultMaxRetries, *flags.MaxRetries)
 		assert.Equal(t, client.DefaultRetryInitialDelay, *flags.RetryInitialDelay)
@@ -110,5 +110,39 @@ func TestRetryFlags(t *testing.T) {
 		require.ErrorContains(t, cmd.Parse([]string{
 			"--ping-url", "https://echo.example.com/ping/job", "--retry-initial-delay", "2s", "--retry-max-delay", "1s",
 		}), "maximum must not be below initial delay")
+	})
+}
+
+func TestConnectionSecrets(t *testing.T) {
+	t.Parallel()
+
+	t.Run("reporting flags", func(t *testing.T) {
+		t.Parallel()
+
+		cmd := tinyflags.NewCommand("ping", tinyflags.ContinueOnError)
+		flags := RegisterReporting(cmd, "echoctl/test")
+		url := "https://echo.example.org/ping/private-job"
+		token := strings.Repeat("x", 32)
+		require.NoError(t, cmd.Parse([]string{"--ping-url", url, "--ping-token", token}))
+
+		assert.Equal(t, url, flags.PingURL.Reveal())
+		assert.Equal(t, token, flags.PingToken.Reveal())
+		assert.Equal(t, "[REDACTED]", cmd.Overrides()["ping-url"].Value)
+		assert.Equal(t, "[REDACTED]", cmd.Overrides()["ping-token"].Value)
+	})
+
+	t.Run("management flags", func(t *testing.T) {
+		t.Parallel()
+
+		cmd := tinyflags.NewCommand("export", tinyflags.ContinueOnError)
+		flags := RegisterManagement(cmd, "echoctl/test")
+		url := "https://echo.example.org/team"
+		token := "echo_" + strings.Repeat("A", 43)
+		require.NoError(t, cmd.Parse([]string{"--api-url", url, "--api-token", token}))
+
+		assert.Equal(t, url, flags.URL.Reveal())
+		assert.Equal(t, token, flags.Token.Reveal())
+		assert.Equal(t, "[REDACTED]", cmd.Overrides()["api-url"].Value)
+		assert.Equal(t, "[REDACTED]", cmd.Overrides()["api-token"].Value)
 	})
 }
