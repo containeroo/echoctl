@@ -10,6 +10,17 @@ import (
 	"github.com/containeroo/echoctl/internal/management"
 )
 
+var (
+	// errPendingDeletion indicates that resource has a pending deletion.
+	errPendingDeletion = errors.New("resource has a pending deletion; resolve it before reconciling")
+
+	// errDesiredIdentityMismatch indicates that desired identity differs from state.
+	errDesiredIdentityMismatch = errors.New("desired identity differs from state; use a new key instead")
+
+	// errIdentityAlreadyTracked indicates that resource identity is already tracked by another key.
+	errIdentityAlreadyTracked = errors.New("resource identity is already tracked by another key")
+)
+
 // action describes the operation without serializing desired credentials.
 type action string
 
@@ -113,10 +124,10 @@ func (p *planner) desired(ctx context.Context, resource Resource) (operation, er
 
 	if stored, ok := p.stored.Entries[resource.Key]; ok {
 		if stored.Deleting {
-			return operation{}, errors.New("resource has a pending deletion; resolve it before reconciling")
+			return operation{}, errPendingDeletion
 		}
 		if !sameResource(stored, target) {
-			return operation{}, errors.New("desired identity differs from state; use a new key instead")
+			return operation{}, errDesiredIdentityMismatch
 		}
 		target = stored
 	}
@@ -313,7 +324,7 @@ func sameSecretIdentity(resource Resource, target entry, remote metadata) bool {
 // claim rejects duplicate desired targets or adoption of a different state-owned resource.
 func (p *planner) claim(key string, target entry) error {
 	if previous := p.targets[target]; previous != "" && previous != key {
-		return errors.New("resource identity is already tracked by another key")
+		return errIdentityAlreadyTracked
 	}
 	p.targets[target] = key
 

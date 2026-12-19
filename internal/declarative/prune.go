@@ -10,6 +10,14 @@ import (
 	"github.com/containeroo/echoctl/internal/management"
 )
 
+var (
+	// errNotOwned indicates that not owned by this state.
+	errNotOwned = errors.New("not owned by this state")
+
+	// errPendingSecretDeletion indicates that pending secret deletion requires manual recovery.
+	errPendingSecretDeletion = errors.New("pending secret deletion requires manual recovery; its name may have been reused")
+)
+
 // prunes verifies explicit state-owned removals and orders them after all desired mutations.
 func (p *planner) prunes(ctx context.Context, manifest Manifest, desired []operation) ([]operation, error) {
 	operations := make([]operation, 0, len(manifest.Prune))
@@ -45,7 +53,7 @@ func (p *planner) planPrune(ctx context.Context, key string) (operation, error) 
 		if previous, pruned := p.stored.Pruned[key]; pruned {
 			return operation{action: unchangedAction, key: key, target: previous}, nil
 		}
-		return operation{}, errors.New("not owned by this state")
+		return operation{}, errNotOwned
 	}
 
 	deleting := target.Deleting
@@ -62,7 +70,7 @@ func (p *planner) planPrune(ctx context.Context, key string) (operation, error) 
 	}
 
 	if deleting && !absent && target.Kind == Secret {
-		return operation{}, errors.New("pending secret deletion requires manual recovery; its name may have been reused")
+		return operation{}, errPendingSecretDeletion
 	}
 	return operation{action: deleteAction, key: key, target: target, alreadyDeleted: absent}, nil
 }

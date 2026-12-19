@@ -12,6 +12,23 @@ import (
 	"github.com/containeroo/echo/pkg/protocol"
 )
 
+var (
+	// errStateMismatch indicates that state version or deployment URL does not match.
+	errStateMismatch = errors.New("state version or deployment URL does not match")
+
+	// errInvalidState indicates that invalid state file.
+	errInvalidState = errors.New("invalid state file")
+
+	// errInvalidStateIdentity indicates that invalid or duplicate state identity.
+	errInvalidStateIdentity = errors.New("invalid or duplicate state identity")
+
+	// errInvalidPrunedIdentity indicates that invalid pruned state identity.
+	errInvalidPrunedIdentity = errors.New("invalid pruned state identity")
+
+	// errStateTooLarge indicates that state exceeds size limit.
+	errStateTooLarge = errors.New("state exceeds size limit; use a separate state file for new resources")
+)
+
 // state associates locally created resource keys with their remote identities, never credentials.
 type state struct {
 	// Version selects the state file format.
@@ -65,7 +82,7 @@ func readState(filename, base string) (state, error) {
 	var stored state
 
 	if err := decoder.Decode(&stored); err != nil {
-		return state{}, errors.New("invalid state file")
+		return state{}, errInvalidState
 	}
 
 	if err := decoder.Decode(new(any)); err != io.EOF {
@@ -73,7 +90,7 @@ func readState(filename, base string) (state, error) {
 	}
 
 	if !stored.matchesDeployment(base) {
-		return state{}, errors.New("state version or deployment URL does not match")
+		return state{}, errStateMismatch
 	}
 
 	if stored.Pruned == nil {
@@ -99,7 +116,7 @@ func (s state) validate() error {
 		identity := resource
 		identity.Deleting = false
 		if !validStateEntry(key, resource) || seen[identity] {
-			return errors.New("invalid or duplicate state identity")
+			return errInvalidStateIdentity
 		}
 
 		if resource.Pending {
@@ -111,7 +128,7 @@ func (s state) validate() error {
 
 	for key, resource := range s.Pruned {
 		if !s.validPrunedEntry(key, resource) {
-			return errors.New("invalid pruned state identity")
+			return errInvalidPrunedIdentity
 		}
 	}
 
@@ -214,7 +231,7 @@ func encodeState(stored state) ([]byte, error) {
 	}
 
 	if data.Len() > maxManifestBytes {
-		return nil, errors.New("state exceeds size limit; use a separate state file for new resources")
+		return nil, errStateTooLarge
 	}
 	return data.Bytes(), nil
 }

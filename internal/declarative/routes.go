@@ -8,6 +8,14 @@ import (
 	"github.com/containeroo/echoctl/internal/management"
 )
 
+var (
+	// errDeploymentManaged indicates that resource is managed by Echo deployment configuration.
+	errDeploymentManaged = errors.New("resource is managed by Echo deployment configuration")
+
+	// errRemoteIdentityMismatch indicates that remote resource identity or ownership does not match.
+	errRemoteIdentityMismatch = errors.New("remote resource identity or ownership does not match")
+)
+
 // metadata describes only remote identity, ownership and immutable type fields.
 type metadata struct {
 	// ID is the resource UUID returned by Echo.
@@ -72,11 +80,11 @@ func inspect(ctx context.Context, api *management.Client, target entry) (metadat
 	}
 
 	if remote.Managed {
-		return metadata{}, errors.New("resource is managed by Echo deployment configuration")
+		return metadata{}, errDeploymentManaged
 	}
 
 	if !matchesIdentity(target, remote) {
-		return metadata{}, errors.New("remote resource identity or ownership does not match")
+		return metadata{}, errRemoteIdentityMismatch
 	}
 
 	return remote, nil

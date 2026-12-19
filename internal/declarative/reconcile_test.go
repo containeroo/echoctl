@@ -120,7 +120,7 @@ func TestInterruptedPruneRecovery(t *testing.T) {
 		require.NoError(t, saveState(filename, stored))
 
 		err := Apply(t.Context(), api, Manifest{Version: 1, Prune: []string{"secret"}}, filename, true, io.Discard)
-		require.ErrorContains(t, err, "may have been reused")
+		require.ErrorIs(t, err, errPendingSecretDeletion)
 		assert.Empty(t, f.mutations())
 	})
 	t.Run("retries a still-present UUID resource before its group", func(t *testing.T) {
@@ -322,7 +322,7 @@ func TestReconcile(t *testing.T) {
 		filename := filepath.Join(t.TempDir(), "state.json")
 		manifest := Manifest{Version: 1, Prune: []string{"unknown"}}
 
-		require.ErrorContains(t, Apply(context.Background(), api, manifest, filename, true, io.Discard), "not owned")
+		require.ErrorIs(t, Apply(context.Background(), api, manifest, filename, true, io.Discard), errNotOwned)
 		assert.Empty(t, f.mutations())
 	})
 

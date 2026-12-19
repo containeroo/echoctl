@@ -27,7 +27,7 @@ func TestStateGuards(t *testing.T) {
 		require.NoError(t, saveState(filename, stored))
 
 		_, err := readState(filename, "https://another.example.org")
-		require.ErrorContains(t, err, "deployment URL does not match")
+		require.ErrorIs(t, err, errStateMismatch)
 	})
 
 	t.Run("explicit existing resource is not owned for pruning", func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestStateGuards(t *testing.T) {
 
 		manifest.Resources = nil
 		manifest.Prune = []string{"infra"}
-		require.ErrorContains(t, Apply(context.Background(), api, manifest, filename, true, io.Discard), "not owned")
+		require.ErrorIs(t, Apply(context.Background(), api, manifest, filename, true, io.Discard), errNotOwned)
 		assert.Len(t, f.mutations(), 1)
 	})
 
@@ -81,7 +81,7 @@ func TestStateSizeLimitPreservesPreviousFile(t *testing.T) {
 	before, err := os.ReadFile(filename)
 	require.NoError(t, err)
 	stored.Base = strings.Repeat("a", maxManifestBytes)
-	require.ErrorContains(t, saveState(filename, stored), "state exceeds size limit")
+	require.ErrorIs(t, saveState(filename, stored), errStateTooLarge)
 
 	after, err := os.ReadFile(filename)
 	require.NoError(t, err)
