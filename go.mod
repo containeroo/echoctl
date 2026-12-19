@@ -3,7 +3,7 @@ module github.com/containeroo/echoctl
 go 1.27.0
 
 require (
-	github.com/containeroo/echo v0.28.0
+	github.com/containeroo/echo v0.28.1
 	github.com/containeroo/tinyflags v0.18.0
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v4 v4.0.0
