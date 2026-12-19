@@ -66,6 +66,10 @@ func Run(ctx context.Context, args []string, version string, stdin io.Reader, st
 		return nil
 	}
 
+	if errors.Is(err, plan.ErrChanges) {
+		return err
+	}
+
 	// Ordinary child failures are communicated by their exit status, not an extra diagnostic.
 	if exit, ok := errors.AsType[*execution.ExitError](err); ok && exit.Cause == nil {
 		return err

@@ -104,6 +104,8 @@ echoctl plan --file resources.yaml
 echoctl apply --file resources.yaml
 ```
 
+For CI/CD, use `echoctl plan --detailed-exitcode --file resources.yaml`. Exit status `0` means no changes, `1` means an error, and `2` means changes are required. Without the flag, successful plans always exit with status `0`.
+
 Export existing resource metadata:
 
 ```sh

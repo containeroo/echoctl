@@ -3,6 +3,7 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/containeroo/tinyflags"
@@ -10,6 +11,9 @@ import (
 	"github.com/containeroo/echoctl/internal/command/appflags"
 	"github.com/containeroo/echoctl/internal/declarative"
 )
+
+// ErrChanges indicates a successful detailed plan with pending changes.
+var ErrChanges = errors.New("plan contains changes")
 
 // Register adds a plan command that reads remote metadata without mutating resources.
 func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
@@ -19,6 +23,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 	connection := appflags.RegisterManagement(command, userAgent)
 	file := appflags.RegisterManifest(command)
 	state := appflags.RegisterState(command)
+	detailed := command.Bool("detailed-exitcode", false, "Exit with status 2 when the plan contains changes").Value()
 
 	command.Run(func(ctx context.Context) error {
 		manifest, err := declarative.Load(*file)
@@ -31,6 +36,15 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 			return err
 		}
 
-		return declarative.Plan(ctx, api, manifest, *state, stdout)
+		changed, err := declarative.PlanWithChanges(ctx, api, manifest, *state, stdout)
+		if err != nil {
+			return err
+		}
+
+		if *detailed && changed {
+			return ErrChanges
+		}
+
+		return nil
 	})
 }

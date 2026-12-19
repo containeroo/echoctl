@@ -69,17 +69,33 @@ type planner struct {
 
 // Plan prints the proposed operations without making mutations or writing state.
 func Plan(ctx context.Context, api *management.Client, manifest Manifest, filename string, output io.Writer) error {
+	_, err := PlanWithChanges(ctx, api, manifest, filename, output)
+	return err
+}
+
+// PlanWithChanges prints the plan and reports whether mutations are required.
+func PlanWithChanges(ctx context.Context, api *management.Client, manifest Manifest, filename string, output io.Writer) (changed bool, err error) {
 	stored, err := readState(filename, api.Base())
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	operations, err := buildPlan(ctx, api, manifest, stored)
 	if err != nil {
-		return err
+		return false, err
 	}
 
-	return printPlan(output, operations)
+	if err := printPlan(output, operations); err != nil {
+		return false, err
+	}
+
+	for _, op := range operations {
+		if op.action != unchangedAction {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // buildPlan verifies all addressable resources before returning a dependency-ordered plan.

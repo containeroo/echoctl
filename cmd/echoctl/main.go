@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/containeroo/echoctl/internal/cli"
+	"github.com/containeroo/echoctl/internal/command/plan"
 	"github.com/containeroo/echoctl/internal/execution"
 )
 
@@ -18,6 +19,10 @@ func main() {
 	err := cli.Run(context.Background(), os.Args[1:], Version, os.Stdin, os.Stdout, os.Stderr)
 	if err == nil {
 		return
+	}
+
+	if errors.Is(err, plan.ErrChanges) {
+		os.Exit(2)
 	}
 
 	if exit, ok := errors.AsType[*execution.ExitError](err); ok {

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/containeroo/echo/pkg/protocol"
+	"github.com/containeroo/echoctl/internal/command/plan"
 	"github.com/containeroo/echoctl/internal/execution"
 )
 
@@ -440,6 +441,13 @@ resources:
 	output.Reset()
 	require.NoError(t, Run(t.Context(), append([]string{"plan"}, connection...), "test", nil, &output, io.Discard))
 	assert.Contains(t, output.String(), "update")
+	assert.Zero(t, writes.Load())
+
+	var stderr bytes.Buffer
+	output.Reset()
+	require.ErrorIs(t, Run(t.Context(), append([]string{"plan", "--detailed-exitcode"}, connection...), "test", nil, &output, &stderr), plan.ErrChanges)
+	assert.Contains(t, output.String(), "update")
+	assert.Empty(t, stderr.String())
 	assert.Zero(t, writes.Load())
 
 	require.NoError(t, Run(t.Context(), append([]string{"apply"}, connection...), "test", nil, io.Discard, io.Discard))

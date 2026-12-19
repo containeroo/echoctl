@@ -170,6 +170,7 @@ func TestEchoctl(t *testing.T) {
 	run(t, 0, "validate", "--file", manifest)
 
 	require.Contains(t, run(t, 0, "plan", "--file", manifest), "2 change(s), 0 unchanged")
+	require.Contains(t, run(t, 2, "plan", "--detailed-exitcode", "--file", manifest), "2 change(s), 0 unchanged")
 
 	var before struct{ Groups []json.RawMessage }
 
@@ -184,6 +185,7 @@ func TestEchoctl(t *testing.T) {
 		run(t, 0, "apply", "--file", manifest)
 		assert.Equal(t, f.history, f.historyURL(t))
 		assert.Contains(t, run(t, 0, "plan", "--file", manifest), "0 change(s), 2 unchanged")
+		assert.Contains(t, run(t, 0, "plan", "--detailed-exitcode", "--file", manifest), "0 change(s), 2 unchanged")
 	})
 
 	t.Run("ping persists a success", func(t *testing.T) {
