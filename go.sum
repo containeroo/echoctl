@@ -1,7 +1,5 @@
-github.com/containeroo/echo v0.23.0 h1:G4i3aieHS2mI37GQb6J7bihXb9FqVWsv1RwTwliwA1k=
-github.com/containeroo/echo v0.23.0/go.mod h1:esqn3qk1FrJIc/wyLB/jIg1FZiBgpdbrzaAA/VTYqQ8=
-github.com/containeroo/echo v0.27.0 h1:MmAXzMDvAMyYZ7y+EUhUTcirIhmQYRnzFNDUPhd5fRs=
-github.com/containeroo/echo v0.27.0/go.mod h1:zKpuNZbxdw3C+fSllxpSAojy07C9COOWpmIgGBwdNIw=
+github.com/containeroo/echo v0.28.0 h1:PfnyufywxaXYJcs0+8JzxYwyX4MTt26yTbsAadipydU=
+github.com/containeroo/echo v0.28.0/go.mod h1:zKpuNZbxdw3C+fSllxpSAojy07C9COOWpmIgGBwdNIw=
 github.com/containeroo/tinyflags v0.18.0 h1:NcpcwOZorVnkfTY35h0/Pb9GorMg69s7xOVxHp+id1s=
 github.com/containeroo/tinyflags v0.18.0/go.mod h1:60uDGGWAChKE4VkKGpxSaFtxoJR/tRk28HdB6OvyR0Q=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
