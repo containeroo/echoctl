@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-// printPlan writes only operation names, identities and local keys, never resource input values.
+// printPlan writes operations and observable configuration differences, excluding credentials.
 func printPlan(output io.Writer, operations []operation) error {
 	if _, err := fmt.Fprintln(output, "Resource plan:"); err != nil {
 		return err
@@ -47,6 +47,15 @@ func printOperation(output io.Writer, op operation) error {
 		identity = " [" + identity + "]"
 	}
 
-	_, err := fmt.Fprintf(output, "  %-9s %-8s %s%s%s\n", op.action, op.target.Kind, op.key, identity, note)
-	return err
+	if _, err := fmt.Fprintf(output, "  %-9s %-8s %s%s%s\n", op.action, op.target.Kind, op.key, identity, note); err != nil {
+		return err
+	}
+
+	for _, change := range op.changes {
+		if _, err := fmt.Fprintf(output, "    %s: %s\n", change.field, change.detail); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

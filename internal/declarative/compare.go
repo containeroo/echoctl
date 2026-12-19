@@ -71,7 +71,8 @@ func (p *planner) signalMatches(spec map[string]any, remote signalFields) bool {
 		return false
 	}
 
-	return p.sameReceivers(spec, "receiver_ids", remote.Receivers) && p.sameReceivers(spec, "disabled_receiver_ids", remote.DisabledReceivers)
+	return p.sameReceivers(stringList(spec["receiver_ids"]), remote.Receivers) &&
+		p.sameReceivers(stringList(spec["disabled_receiver_ids"]), remote.DisabledReceivers)
 }
 
 // sameSignalText compares names, aliases, schedule fields and labels.
@@ -141,12 +142,12 @@ func sameSignalOptions(spec map[string]any, remote signalFields) bool {
 }
 
 // sameReceivers compares assignment sets independent of their order and symbolic spelling.
-func (p *planner) sameReceivers(spec map[string]any, field string, remote []string) bool {
+func (p *planner) sameReceivers(ids, remote []string) bool {
 	var desired []string
 
-	for _, id := range stringList(spec[field]) {
-		if strings.HasPrefix(id, "@") {
-			id = p.known[id[1:]].ID
+	for _, id := range ids {
+		if ref, ok := strings.CutPrefix(id, "@"); ok {
+			id = p.known[ref].ID
 			if id == "" {
 				return false
 			}
@@ -164,11 +165,13 @@ func (p *planner) sameReceivers(spec map[string]any, field string, remote []stri
 // checkPruneReceivers prevents a desired signal from assigning a receiver selected for deletion.
 func (p *planner) checkPruneReceivers(desired, prunes []operation) error {
 	selected := make(map[string]bool)
+
 	for _, op := range prunes {
 		if op.action == deleteAction && op.target.Kind == Receiver {
 			selected[op.target.ID] = true
 		}
 	}
+
 	for _, op := range desired {
 		if op.target.Kind != Signal {
 			continue

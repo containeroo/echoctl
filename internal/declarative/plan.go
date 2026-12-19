@@ -45,6 +45,8 @@ type operation struct {
 	resource Resource
 	// target identifies the existing resource or the resolved scope when available.
 	target entry
+	// changes describes observable differences without storing credentials.
+	changes []fieldChange
 	// alreadyDeleted marks a journaled deletion confirmed absent during planning.
 	alreadyDeleted bool
 }
@@ -165,6 +167,8 @@ func (p *planner) desired(ctx context.Context, resource Resource) (operation, er
 
 	if p.matches(resource, remote) {
 		op.action = unchangedAction
+	} else {
+		op.changes = p.fieldChanges(resource, remote)
 	}
 
 	return op, nil
