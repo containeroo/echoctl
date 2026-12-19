@@ -33,13 +33,13 @@ func (j invocation) command(ctx context.Context, capture *tailBuffer) *exec.Cmd 
 }
 
 // execute starts the child, forwards termination signals and joins background work before returning.
-func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan os.Signal, interval time.Duration) (int, error) {
+func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan os.Signal, interval time.Duration) (int, error, error) {
 	if err := cmd.Start(); err != nil {
 		if ctx.Err() != nil {
-			return 1, ctx.Err()
+			return 1, ctx.Err(), nil
 		}
 
-		return startupExitCode(err), err
+		return startupExitCode(err), err, nil
 	}
 
 	stopForwarding := forwardSignals(cmd.Process, signals)
@@ -47,7 +47,7 @@ func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan o
 
 	waitErr := cmd.Wait()
 	stopForwarding()
-	stopHeartbeats()
+	heartbeatErr := stopHeartbeats()
 
 	// An output-copy failure is worth reporting, but must not replace the child's status.
 	var exit *exec.ExitError
@@ -56,7 +56,7 @@ func (j invocation) execute(ctx context.Context, cmd *exec.Cmd, signals <-chan o
 		_, _ = fmt.Fprintf(j.options.Stderr, "echoctl: wait for command: %v\n", waitErr)
 	}
 
-	return processExitCode(cmd.ProcessState), nil
+	return processExitCode(cmd.ProcessState), nil, heartbeatErr
 }
 
 // startupExitCode distinguishes missing commands from other execution failures.

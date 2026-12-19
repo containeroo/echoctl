@@ -24,6 +24,10 @@ func Register(root *tinyflags.Command, userAgent string, stdin io.Reader, stdout
 		Section(appflags.SectionExecution).
 		Value()
 
+	failOnReportError := command.Bool("fail-on-report-error", false, "Return a failure if any execution report fails and the child succeeds").
+		Section(appflags.SectionExecution).
+		Value()
+
 	interval := command.Duration("heartbeat-interval", 0, "Report process liveness periodically (0 disables heartbeats)").
 		Section(appflags.SectionExecution).
 		Validate(tinyflags.NonNegative[time.Duration]()).
@@ -50,6 +54,7 @@ func Register(root *tinyflags.Command, userAgent string, stdin io.Reader, stdout
 			Stdout:            stdout,
 			Stderr:            stderr,
 			CaptureStderr:     *capture,
+			FailOnReportError: *failOnReportError,
 			HeartbeatInterval: *interval,
 			SuccessMessage:    *summary,
 		})

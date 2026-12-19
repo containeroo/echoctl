@@ -1,4 +1,4 @@
-// Package execution wraps a command with best-effort execution reporting.
+// Package execution wraps a command with configurable execution reporting.
 package execution
 
 import (
@@ -40,6 +40,8 @@ type Options struct {
 	Stderr io.Writer
 	// CaptureStderr sends a bounded diagnostic only when the command fails.
 	CaptureStderr bool
+	// FailOnReportError returns a reporting error when the child succeeds but reporting fails.
+	FailOnReportError bool
 	// HeartbeatInterval enables periodic execution liveness reports when positive.
 	HeartbeatInterval time.Duration
 	// SuccessMessage is optional plain text sent only after a successful command.
@@ -107,11 +109,12 @@ func (j invocation) run(ctx context.Context, signals <-chan os.Signal) error {
 	warn(j.options.Stderr, "start", startErr)
 
 	capture := tailBuffer{limit: protocol.MaxMessageBytes}
-	code, cause := j.runChild(ctx, signals, interrupted, startErr, &capture)
+	code, cause, heartbeatErr := j.runChild(ctx, signals, interrupted, startErr, &capture)
 	message := completionMessage(code, j.options, &capture)
 
 	// Cancellation of the workload must not prevent its final bounded report.
-	warn(j.options.Stderr, "completion", j.reporter.Complete(context.WithoutCancel(ctx), j.id, code, message))
+	completionErr := j.reporter.Complete(context.WithoutCancel(ctx), j.id, code, message)
+	warn(j.options.Stderr, "completion", completionErr)
 
 	if code != 0 {
 		return &ExitError{
@@ -120,7 +123,20 @@ func (j invocation) run(ctx context.Context, signals <-chan os.Signal) error {
 		}
 	}
 
+	if j.options.FailOnReportError {
+		return errors.Join(reportError("start", startErr), reportError("heartbeat", heartbeatErr), reportError("completion", completionErr))
+	}
+
 	return nil
+}
+
+// reportError adds the lifecycle phase to a reporting failure.
+func reportError(phase string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("%s report failed: %w", phase, err)
 }
 
 // reportStart cancels the initial request on termination and joins the listener before child startup.
@@ -147,7 +163,13 @@ func (j invocation) reportStart(ctx context.Context, signals <-chan os.Signal) (
 }
 
 // runChild checks cancellation before launch and disables heartbeats when start was not acknowledged.
-func (j invocation) runChild(ctx context.Context, signals <-chan os.Signal, interrupted os.Signal, startErr error, capture *tailBuffer) (int, error) {
+func (j invocation) runChild(
+	ctx context.Context,
+	signals <-chan os.Signal,
+	interrupted os.Signal,
+	startErr error,
+	capture *tailBuffer,
+) (exitCode int, processErr error, reportErr error) {
 	// The start listener may have stopped at the same time a signal arrived.
 	if interrupted == nil {
 		select {
@@ -157,11 +179,11 @@ func (j invocation) runChild(ctx context.Context, signals <-chan os.Signal, inte
 	}
 
 	if s, ok := interrupted.(syscall.Signal); ok {
-		return 128 + int(s), nil
+		return 128 + int(s), nil, nil
 	}
 
 	if err := ctx.Err(); err != nil {
-		return 1, err
+		return 1, err, nil
 	}
 
 	cmd := j.command(ctx, capture)

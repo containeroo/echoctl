@@ -55,6 +55,8 @@ For long-running commands, enable periodic heartbeats and optional failure diagn
 echoctl run --heartbeat-interval 30s --capture-stderr -- /usr/local/bin/backup.sh
 ```
 
+By default, reporting failures are warnings and do not change the child exit status. Use `--fail-on-report-error` (or `ECHOCTL__FAIL_ON_REPORT_ERROR=true`) to return exit status 1 if a start, heartbeat or completion report fails and the child succeeds. A failing child retains its original exit status. The command still runs if the start report fails, and completion is attempted.
+
 ### Report an execution manually
 
 ```sh

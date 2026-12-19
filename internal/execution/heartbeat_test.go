@@ -23,7 +23,7 @@ func TestStartHeartbeats(t *testing.T) {
 			return nil
 		}}
 		stop := startHeartbeats(t.Context(), reporter, "id", 0, io.Discard)
-		stop()
+		require.NoError(t, stop())
 	})
 
 	t.Run("cancels and joins an in-flight request", func(t *testing.T) {
@@ -46,7 +46,7 @@ func TestStartHeartbeats(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("heartbeat did not start")
 		}
-		stop()
+		require.NoError(t, stop())
 		select {
 		case <-finished:
 		default:
@@ -78,7 +78,7 @@ func TestStartHeartbeats(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("second heartbeat did not start")
 		}
-		stop()
+		require.ErrorContains(t, stop(), "server unavailable")
 		require.Equal(t, 2, calls)
 		assert.Contains(t, stderr.String(), "1 heartbeat report(s) failed")
 		assert.Contains(t, stderr.String(), "server unavailable")

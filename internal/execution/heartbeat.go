@@ -16,9 +16,9 @@ type heartbeatResult struct {
 }
 
 // startHeartbeats starts a serial heartbeat loop and returns a cancellation-and-join function.
-func startHeartbeats(ctx context.Context, reporter Reporter, id string, interval time.Duration, stderr io.Writer) func() {
+func startHeartbeats(ctx context.Context, reporter Reporter, id string, interval time.Duration, stderr io.Writer) func() error {
 	if interval == 0 {
-		return func() {}
+		return func() error { return nil }
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -27,13 +27,15 @@ func startHeartbeats(ctx context.Context, reporter Reporter, id string, interval
 		done <- heartbeatLoop(ctx, reporter, id, interval)
 	}()
 
-	return func() {
+	return func() error {
 		cancel()
 		result := <-done
 		// Print after the child exits to avoid racing with its stderr output.
 		if result.count > 0 {
 			_, _ = fmt.Fprintf(stderr, "echoctl: %d heartbeat report(s) failed (last: %v)\n", result.count, result.last)
 		}
+
+		return result.last
 	}
 }
 
