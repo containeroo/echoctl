@@ -93,3 +93,52 @@ resources:
 		require.ErrorContains(t, err, "receiver reference")
 	})
 }
+
+func TestManifestDiagnostics(t *testing.T) {
+	t.Parallel()
+
+	t.Run("suggests a quoted reference for a bare group key", func(t *testing.T) {
+		t.Parallel()
+		_, err := decodeManifest([]byte(`version: 1
+resources:
+  - key: infrastructure
+    kind: Group
+    spec: {name: Infrastructure}
+  - key: backup
+    kind: Signal
+    group: "infrastructure"
+    spec: {title: Daily backup, every: 24h}
+`))
+		require.EqualError(t, err, `resource backup: invalid group "infrastructure": expected a group UUID or a manifest reference such as "@infrastructure"`)
+	})
+
+	t.Run("signals cannot use global scope", func(t *testing.T) {
+		t.Parallel()
+		err := Resource{Kind: Signal, Group: "global"}.validateScope()
+		require.ErrorContains(t, err, `invalid group "global": signals require a group UUID`)
+	})
+
+	t.Run("missing receiver scope includes global", func(t *testing.T) {
+		t.Parallel()
+		err := Resource{Kind: Receiver}.validateScope()
+		require.ErrorContains(t, err, "missing group")
+		require.ErrorContains(t, err, `"global"`)
+	})
+
+	t.Run("malformed references do not suggest another prefix", func(t *testing.T) {
+		t.Parallel()
+		err := Resource{Kind: Signal, Group: "@bad key"}.validateScope()
+		require.ErrorContains(t, err, `invalid group "@bad key"`)
+		assert.NotContains(t, err.Error(), "@@")
+	})
+
+	t.Run("missing spec", func(t *testing.T) {
+		t.Parallel()
+		require.EqualError(t, Resource{Kind: Group}.validate(), "missing spec")
+	})
+
+	t.Run("unsupported kind", func(t *testing.T) {
+		t.Parallel()
+		require.EqualError(t, Resource{Kind: "Job"}.validate(), `unsupported resource kind "Job"`)
+	})
+}

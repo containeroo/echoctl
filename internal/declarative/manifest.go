@@ -163,21 +163,49 @@ func validKey(key string) bool {
 		ascii.All(key, ascii.IsLowerAlphanumeric[byte], "_-")
 }
 
-// validScope checks the kind-specific scope without resolving group references.
-func (r Resource) validScope() bool {
+// validateScope checks group syntax before resolving references against the manifest.
+func (r Resource) validateScope() error {
 	if r.Kind == Group {
-		return r.Group == ""
+		if r.Group != "" {
+			return errors.New("group must be omitted for a Group resource")
+		}
+		return nil
 	}
 
 	if r.Group == "global" {
-		return r.Kind == Receiver || r.Kind == Secret
+		if r.Kind == Signal {
+			return errors.New(`invalid group "global": signals require a group UUID or an "@group-key" reference`)
+		}
+		return nil
 	}
 
-	if key, ok := strings.CutPrefix(r.Group, "@"); ok {
-		return validKey(key)
+	if protocol.ValidRunID(r.Group) {
+		return nil
 	}
 
-	return protocol.ValidRunID(r.Group)
+	if key, ok := strings.CutPrefix(r.Group, "@"); ok && validKey(key) {
+		return nil
+	}
+
+	return r.invalidScopeError()
+}
+
+// invalidScopeError suggests the missing prefix only for syntactically valid keys.
+func (r Resource) invalidScopeError() error {
+	if validKey(r.Group) {
+		return fmt.Errorf("invalid group %q: expected a group UUID or a manifest reference such as %q", r.Group, "@"+r.Group)
+	}
+
+	expected := `a lowercase group UUID or an "@group-key" reference`
+	if r.Kind == Receiver || r.Kind == Secret {
+		expected = `a lowercase group UUID, an "@group-key" reference or "global"`
+	}
+
+	if r.Group == "" {
+		return fmt.Errorf("missing group: expected %s", expected)
+	}
+
+	return fmt.Errorf("invalid group %.64q: expected %s", r.Group, expected)
 }
 
 // validateReferences checks group and receiver dependencies before contacting Echo.

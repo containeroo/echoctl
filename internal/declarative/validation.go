@@ -16,8 +16,16 @@ import (
 
 // validate checks the local shape and resolves only explicitly selected credential fields.
 func (r Resource) validate() error {
-	if !r.validEnvelope() {
-		return errors.New("invalid kind, group or missing spec")
+	if rank(r.Kind) == 0 {
+		return fmt.Errorf("unsupported resource kind %q", r.Kind)
+	}
+
+	if err := r.validateScope(); err != nil {
+		return err
+	}
+
+	if r.Spec == nil {
+		return errors.New("missing spec")
 	}
 
 	if !r.validExplicitID() {
@@ -40,11 +48,6 @@ func (r Resource) validate() error {
 	}
 
 	return errors.New("unsupported resource kind")
-}
-
-// validEnvelope checks the kind, scope and presence of a specification.
-func (r Resource) validEnvelope() bool {
-	return rank(r.Kind) != 0 && r.validScope() && r.Spec != nil
 }
 
 // validExplicitID accepts an omitted ID, a secret name checked later, or a canonical UUID.
