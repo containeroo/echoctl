@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -146,11 +145,9 @@ func (p *planner) sameReceivers(ids, remote []string) bool {
 	var desired []string
 
 	for _, id := range ids {
-		if ref, ok := strings.CutPrefix(id, "@"); ok {
-			id = p.known[ref].ID
-			if id == "" {
-				return false
-			}
+		id = resolveReceiver(id, p.known)
+		if id == "" {
+			return false
 		}
 		desired = append(desired, id)
 	}

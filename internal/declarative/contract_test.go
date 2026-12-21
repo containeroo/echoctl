@@ -26,8 +26,8 @@ func TestEchoAPIContract(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "state.json")
 	manifest := Manifest{Version: 1, Resources: []Resource{
 		{Key: "group", Kind: Group, Spec: map[string]any{"name": "echoctl contract " + protocol.NewRunID()}},
-		{Key: "receiver", Kind: Receiver, Group: "@group", Spec: map[string]any{"name": "Contract receiver", "kind": "webhook", "settings": map[string]any{"url": "https://example.com/hook"}}},
-		{Key: "signal", Kind: Signal, Group: "@group", Spec: map[string]any{"title": "Contract signal", "every": "24h", "receiver_ids": []string{"@receiver"}}},
+		{Key: "receiver", Kind: Receiver, Group: "group", Spec: map[string]any{"name": "Contract receiver", "kind": "webhook", "settings": map[string]any{"url": "https://example.com/hook"}}},
+		{Key: "signal", Kind: Signal, Group: "group", Spec: map[string]any{"title": "Contract signal", "every": "24h", "receiver_ids": []string{"receiver"}}},
 	}}
 	require.NoError(t, manifest.validate())
 	require.NoError(t, Apply(t.Context(), api, manifest, filename, false, io.Discard))

@@ -227,9 +227,9 @@ func desiredManifest() Manifest {
 	return Manifest{
 		Version: 1,
 		Resources: []Resource{
-			{Key: "backup", Kind: Signal, Group: "@infra", Spec: map[string]any{"title": "Backup", "every": "24h", "receiver_ids": []string{"@notify"}}},
-			{Key: "notify", Kind: Receiver, Group: "@infra", Spec: map[string]any{"name": "Notify", "kind": "webhook", "settings": map[string]any{"url": "${credential}"}}},
-			{Key: "credential", Kind: Secret, Group: "@infra", Spec: map[string]any{"name": "credential", "source": "encrypted", "value": "private-value"}},
+			{Key: "backup", Kind: Signal, Group: "infra", Spec: map[string]any{"title": "Backup", "every": "24h", "receiver_ids": []string{"notify"}}},
+			{Key: "notify", Kind: Receiver, Group: "infra", Spec: map[string]any{"name": "Notify", "kind": "webhook", "settings": map[string]any{"url": "${credential}"}}},
+			{Key: "credential", Kind: Secret, Group: "infra", Spec: map[string]any{"name": "credential", "source": "encrypted", "value": "private-value"}},
 			{Key: "infra", Kind: Group, Spec: map[string]any{"name": "Infrastructure"}},
 		},
 	}
@@ -362,4 +362,24 @@ func TestExport(t *testing.T) {
 	assert.NotContains(t, output.String(), "private-webhook")
 	assert.NotContains(t, output.String(), "private-value")
 	assert.Empty(t, f.mutations())
+}
+
+func TestReceiverResolution(t *testing.T) {
+	t.Parallel()
+	known := map[string]entry{"alerts": {Kind: Receiver, ID: testReceiver}}
+	const existing = "018f1234-5678-4000-8000-000000000001"
+	op := operation{target: entry{Kind: Signal}, resource: Resource{Spec: map[string]any{
+		"receiver_ids":          []string{"alerts", existing},
+		"disabled_receiver_ids": []string{"alerts"},
+	}}}
+
+	r := reconciler{known: known}
+	payload, err := r.payload(op)
+	require.NoError(t, err)
+	assert.Equal(t, []string{testReceiver, existing}, payload["receiver_ids"])
+	assert.Equal(t, []string{testReceiver}, payload["disabled_receiver_ids"])
+
+	p := planner{known: known}
+	assert.True(t, p.sameReceivers([]string{"alerts", existing}, []string{existing, testReceiver}))
+	assert.False(t, p.sameReceivers([]string{"pending"}, []string{testReceiver}))
 }

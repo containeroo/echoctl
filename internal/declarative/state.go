@@ -137,7 +137,7 @@ func (s state) validate() error {
 
 // validStateEntry checks the local key and its recorded resource address.
 func validStateEntry(key string, resource entry) bool {
-	return validKey(key) && resource.valid()
+	return isManifestKey(key) && resource.valid()
 }
 
 // validPrunedEntry requires a completed deletion with no active state entry at the same key.

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
+	"github.com/containeroo/echo/pkg/protocol"
 	"github.com/containeroo/echoctl/internal/management"
 )
 
@@ -197,14 +197,20 @@ func sameResource(stored, desired entry) bool {
 		(desired.ID == "" || stored.ID == desired.ID)
 }
 
-// resolveGroup resolves an existing group reference or leaves an unresolved new-group marker.
+// resolveGroup preserves a new group's key until creation returns its UUID.
 func resolveGroup(group string, known map[string]entry) string {
-	if strings.HasPrefix(group, "@") {
-		if target := known[group[1:]]; target.ID != "" {
-			return target.ID
-		}
+	if target := known[group]; target.Kind == Group && target.ID != "" {
+		return target.ID
 	}
 	return group
+}
+
+// resolveReceiver returns an existing UUID or the acknowledged identity of a local receiver.
+func resolveReceiver(id string, known map[string]entry) string {
+	if protocol.ValidRunID(id) {
+		return id
+	}
+	return known[id].ID
 }
 
 // checkScope verifies available scopes and administrator access before planning mutations.
@@ -213,7 +219,7 @@ func (p *planner) checkScope(ctx context.Context, target entry) error {
 		return p.checkAdminScope(ctx)
 	}
 
-	if strings.HasPrefix(target.Group, "@") {
+	if isManifestKey(target.Group) {
 		if target.ID != "" {
 			return errors.New("existing resource cannot belong to an uncreated group")
 		}
@@ -275,7 +281,7 @@ func (p *planner) checkCreate(ctx context.Context, resource Resource, target ent
 		return err
 	}
 
-	if strings.HasPrefix(target.Group, "@") {
+	if isManifestKey(target.Group) {
 		return nil
 	}
 
@@ -358,12 +364,12 @@ func (p *planner) checkReceiverReferences(ctx context.Context, resource Resource
 	}
 
 	for _, id := range stringList(resource.Spec["receiver_ids"]) {
-		if strings.HasPrefix(id, "@") {
+		if isManifestKey(id) {
 			continue // Desired receivers are checked by their own plan operations.
 		}
 
 		scope := group
-		if strings.HasPrefix(group, "@") {
+		if isManifestKey(group) {
 			scope = "global" // A group that does not exist can only reference existing global receivers.
 		}
 

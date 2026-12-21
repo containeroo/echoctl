@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strings"
 
 	"go.yaml.in/yaml/v4"
 
@@ -53,7 +52,7 @@ type Resource struct {
 	Key string `yaml:"key"`
 	// Kind identifies the API collection.
 	Kind Kind `yaml:"kind"`
-	// Group is a group UUID, @group-key, or global for receivers and secrets.
+	// Group is a group UUID, a manifest key, or global for receivers and secrets.
 	Group string `yaml:"group,omitempty"`
 	// ID explicitly selects an existing UUID or secret name instead of creating an object.
 	ID string `yaml:"id,omitempty"`
@@ -118,6 +117,9 @@ func (m Manifest) validateResources() (map[string]Resource, error) {
 	index := make(map[string]Resource, len(m.Resources))
 	aliases := make(map[string]bool)
 	for _, resource := range m.Resources {
+		if resource.Key == "global" || protocol.ValidRunID(resource.Key) {
+			return nil, fmt.Errorf("reserved resource key %q: choose a key other than global or a UUID", resource.Key)
+		}
 		if !validKey(resource.Key) || index[resource.Key].Key != "" {
 			return nil, errors.New("invalid or duplicate resource key")
 		}
@@ -154,7 +156,7 @@ func validatePrune(keys []string, index map[string]Resource) error {
 
 // validPruneKey permits only valid, unique keys absent from the desired manifest.
 func validPruneKey(key string, seen map[string]bool, index map[string]Resource) bool {
-	return validKey(key) && !seen[key] && index[key].Key == ""
+	return isManifestKey(key) && !seen[key] && index[key].Key == ""
 }
 
 // validKey accepts bounded lowercase names suitable for state keys and secret paths.
@@ -163,7 +165,12 @@ func validKey(key string) bool {
 		ascii.All(key, ascii.IsLowerAlphanumeric[byte], "_-")
 }
 
-// validateScope checks group syntax before resolving references against the manifest.
+// isManifestKey distinguishes local references from global scope and existing UUIDs.
+func isManifestKey(value string) bool {
+	return value != "global" && validKey(value) && !protocol.ValidRunID(value)
+}
+
+// validateScope checks the group syntax before resolving local references.
 func (r Resource) validateScope() error {
 	if r.Kind == Group {
 		if r.Group != "" {
@@ -172,46 +179,24 @@ func (r Resource) validateScope() error {
 		return nil
 	}
 
-	if r.Group == "global" {
-		if r.Kind == Signal {
-			return errors.New(`invalid group "global": signals require a group UUID or an "@group-key" reference`)
-		}
+	if validResolvedScope(r.Kind, r.Group) || isManifestKey(r.Group) {
 		return nil
 	}
 
-	if protocol.ValidRunID(r.Group) {
-		return nil
-	}
-
-	if key, ok := strings.CutPrefix(r.Group, "@"); ok && validKey(key) {
-		return nil
-	}
-
-	return r.invalidScopeError()
-}
-
-// invalidScopeError suggests the missing prefix only for syntactically valid keys.
-func (r Resource) invalidScopeError() error {
-	if validKey(r.Group) {
-		return fmt.Errorf("invalid group %q: expected a group UUID or a manifest reference such as %q", r.Group, "@"+r.Group)
-	}
-
-	expected := `a lowercase group UUID or an "@group-key" reference`
+	expected := "a bare group key or a lowercase group UUID"
 	if r.Kind == Receiver || r.Kind == Secret {
-		expected = `a lowercase group UUID, an "@group-key" reference or "global"`
+		expected = "a bare group key, a lowercase group UUID or global"
 	}
-
 	if r.Group == "" {
 		return fmt.Errorf("missing group: expected %s", expected)
 	}
-
 	return fmt.Errorf("invalid group %.64q: expected %s", r.Group, expected)
 }
 
 // validateReferences checks group and receiver dependencies before contacting Echo.
 func (r Resource) validateReferences(index map[string]Resource) error {
-	if strings.HasPrefix(r.Group, "@") && index[r.Group[1:]].Kind != Group {
-		return errors.New("group reference must select a desired Group")
+	if isManifestKey(r.Group) && index[r.Group].Kind != Group {
+		return fmt.Errorf("group %q must reference a Group declared in this manifest", r.Group)
 	}
 
 	if r.Kind != Signal {
@@ -223,19 +208,15 @@ func (r Resource) validateReferences(index map[string]Resource) error {
 			if protocol.ValidRunID(id) {
 				continue
 			}
-
-			if !validReceiverReference(id, index, r) {
-				return errors.New("receiver reference must select a desired Receiver in the same group or global scope")
+			if !isManifestKey(id) {
+				return fmt.Errorf("invalid %s entry %.64q: expected a bare receiver key or a lowercase receiver UUID", field, id)
+			}
+			if !receiverInScope(index[id], r) {
+				return fmt.Errorf("%s: receiver reference %q must select a Receiver in the same group or global scope", field, id)
 			}
 		}
 	}
 	return nil
-}
-
-// validReceiverReference checks that a symbolic receiver reference selects an in-scope resource.
-func validReceiverReference(id string, index map[string]Resource, signal Resource) bool {
-	key, ok := strings.CutPrefix(id, "@")
-	return ok && receiverInScope(index[key], signal)
 }
 
 // receiverInScope checks a local receiver reference against the signal scope.

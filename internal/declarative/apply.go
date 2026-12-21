@@ -155,11 +155,9 @@ func (r *reconciler) resolveReceivers(values []string) ([]string, error) {
 	ids := make([]string, 0, len(values))
 
 	for _, id := range values {
-		if strings.HasPrefix(id, "@") {
-			id = r.known[id[1:]].ID
-			if id == "" {
-				return nil, errors.New("receiver identity is not resolved")
-			}
+		id = resolveReceiver(id, r.known)
+		if id == "" {
+			return nil, errors.New("receiver identity is not resolved")
 		}
 		ids = append(ids, id)
 	}

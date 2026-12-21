@@ -7,7 +7,7 @@ resources:
 
   - key: webhook-key
     kind: Secret
-    group: "@group"
+    group: group
     spec:
       name: webhook-key
       source: encrypted
@@ -16,7 +16,7 @@ resources:
 
   - key: alerts
     kind: Receiver
-    group: "@group"
+    group: group
     spec:
       name: Alerts
       kind: webhook
@@ -28,7 +28,7 @@ resources:
 
   - key: job
     kind: Signal
-    group: "@group"
+    group: group
     spec:
       title: Scheduled job
       ping_alias: workflow-NAME
@@ -36,4 +36,4 @@ resources:
       grace_period: 1m
       max_runtime: 10m
       heartbeat_timeout: 8s
-      receiver_ids: ["@alerts"]
+      receiver_ids: [alerts]

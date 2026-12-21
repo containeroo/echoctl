@@ -87,7 +87,7 @@ resources:
 
   - key: backup
     kind: Signal
-    group: "@infrastructure"
+    group: infrastructure
     spec:
       title: Daily backup
       ping_alias: backup
@@ -95,6 +95,8 @@ resources:
       grace_period: 15m
       max_runtime: 2h
 ```
+
+Use bare manifest keys for groups and receivers, for example `group: infrastructure` and `receiver_ids: [slack]`. Existing resources use lowercase UUIDs. The key `global` is reserved for the scope of shared receivers and secrets. UUIDs cannot be manifest keys.
 
 Validate, preview and apply the desired resources:
 
