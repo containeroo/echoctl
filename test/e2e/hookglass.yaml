@@ -1,0 +1,12 @@
+# Verify Echo's complete webhook signature using a disposable test key.
+hmac:
+  enabled: true
+  secret-env: WEBHOOK_SECRET
+  algorithm: sha256
+  signature-header: X-Echo-Signature
+  signature-prefix: "sha256="
+  signature-encoding: hex
+  message-format: "{timestamp}\n{method}\n{request-target}\n{body}"
+  timestamp-header: X-Echo-Timestamp
+  timestamp-format: unix
+  max-age: 5m

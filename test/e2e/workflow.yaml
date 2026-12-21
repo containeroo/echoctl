@@ -1,0 +1,39 @@
+version: 1
+resources:
+  - key: group
+    kind: Group
+    spec:
+      name: workflow-NAME
+
+  - key: webhook-key
+    kind: Secret
+    group: "@group"
+    spec:
+      name: webhook-key
+      source: encrypted
+    value_from_env:
+      value: WEBHOOK_SECRET
+
+  - key: alerts
+    kind: Receiver
+    group: "@group"
+    spec:
+      name: Alerts
+      kind: webhook
+      settings:
+        url: http://hookglass:8080/hmac
+        signing_key: "${webhook-key}"
+        method: POST
+        body: '{"id":"{{ .SignalID }}","status":"{{ .Status }}"}'
+
+  - key: job
+    kind: Signal
+    group: "@group"
+    spec:
+      title: Scheduled job
+      ping_alias: workflow-NAME
+      every: 24h
+      grace_period: 1m
+      max_runtime: 10m
+      heartbeat_timeout: 8s
+      receiver_ids: ["@alerts"]

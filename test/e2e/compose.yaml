@@ -22,3 +22,12 @@ services:
       ECHO__PUBLIC_URL: "http://localhost:8080"
       ECHO__SETUP_TOKEN: ${E2E_SETUP_TOKEN:?}
       ECHO__RECEIVER_ENCRYPTION_KEY: ${E2E_KEY:?}
+  hookglass:
+    image: ghcr.io/gi8lino/hookglass:v0.3.0
+    command: ["--config=/hookglass.yaml", "--history-enabled"]
+    environment:
+      WEBHOOK_SECRET: ${E2E_WEBHOOK_SECRET:?}
+    volumes:
+      - ./hookglass.yaml:/hookglass.yaml:ro
+    ports:
+      - "127.0.0.1::8080"
