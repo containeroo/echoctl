@@ -11,6 +11,27 @@ import (
 func TestFieldChanges(t *testing.T) {
 	t.Parallel()
 
+	t.Run("omits unchanged signal configuration", func(t *testing.T) {
+		t.Parallel()
+
+		p := planner{}
+		resource := Resource{
+			Kind: Signal,
+			Spec: map[string]any{
+				"title":    "Backup",
+				"every":    "60m",
+				"timezone": "Europe/Zurich",
+			},
+		}
+		remote := metadata{signalFields: signalFields{
+			Title:    "Backup",
+			Every:    "1h",
+			Timezone: "UTC",
+		}}
+
+		assert.Empty(t, p.fieldChanges(resource, remote))
+	})
+
 	t.Run("normalizes durations and redacts credentials", func(t *testing.T) {
 		t.Parallel()
 

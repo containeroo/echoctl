@@ -179,12 +179,10 @@ func (p *planner) desired(ctx context.Context, resource Resource) (operation, er
 	}
 
 	p.known[resource.Key] = target
-	op.action = updateAction
-
-	if p.matches(resource, remote) {
-		op.action = unchangedAction
-	} else {
-		op.changes = p.fieldChanges(resource, remote)
+	op.changes = p.fieldChanges(resource, remote)
+	op.action = unchangedAction
+	if len(op.changes) > 0 {
+		op.action = updateAction
 	}
 
 	return op, nil

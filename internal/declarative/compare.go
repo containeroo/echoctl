@@ -1,8 +1,6 @@
 package declarative
 
 import (
-	"errors"
-	"maps"
 	"slices"
 	"time"
 )
@@ -45,78 +43,6 @@ type signalFields struct {
 	DisabledReceivers []string `json:"disabled_receiver_ids"`
 }
 
-// matches detects unchanged groups and observable signals; write-only inputs require replacement.
-func (p *planner) matches(resource Resource, remote metadata) bool {
-	switch resource.Kind {
-	case Group:
-		return remote.Name == text(resource.Spec, "name")
-	case Signal:
-		return p.signalMatches(resource.Spec, remote.signalFields)
-	}
-	return false
-}
-
-// signalMatches compares normalized signal fields without assuming a supplied credential is unchanged.
-func (p *planner) signalMatches(spec map[string]any, remote signalFields) bool {
-	if text(spec, "ping_token") != "" {
-		return false
-	}
-
-	if !sameSignalText(spec, remote) || !sameSignalDurations(spec, remote) {
-		return false
-	}
-
-	if !sameSignalOptions(spec, remote) {
-		return false
-	}
-
-	return p.sameReceivers(stringList(spec["receiver_ids"]), remote.Receivers) &&
-		p.sameReceivers(stringList(spec["disabled_receiver_ids"]), remote.DisabledReceivers)
-}
-
-// sameSignalText compares names, aliases, schedule fields and labels.
-func sameSignalText(spec map[string]any, remote signalFields) bool {
-	if !sameDisplayFields(spec, remote) || !sameCronFields(spec, remote) {
-		return false
-	}
-
-	labels := make(map[string]string)
-	if values, ok := spec["labels"].(map[string]any); ok {
-		for key, value := range values {
-			label, ok := value.(string)
-			if !ok {
-				return false
-			}
-			labels[key] = label
-		}
-	}
-
-	return maps.Equal(labels, remote.Labels)
-}
-
-// sameDisplayFields compares readable signal metadata.
-func sameDisplayFields(spec map[string]any, remote signalFields) bool {
-	return text(spec, "title") == remote.Title &&
-		text(spec, "description") == remote.Description &&
-		text(spec, "ping_alias") == remote.PingAlias
-}
-
-// sameCronFields compares cron expressions and their timezone when a cron schedule is used.
-func sameCronFields(spec map[string]any, remote signalFields) bool {
-	return text(spec, "cron") == remote.Cron &&
-		(remote.Cron == "" || text(spec, "timezone") == remote.Timezone)
-}
-
-// sameSignalDurations compares duration values rather than their textual representations.
-func sameSignalDurations(spec map[string]any, remote signalFields) bool {
-	return equalDuration(text(spec, "every"), remote.Every) &&
-		equalDuration(text(spec, "grace_period"), remote.GracePeriod) &&
-		equalDuration(text(spec, "max_runtime"), remote.MaxRuntime) &&
-		equalDuration(text(spec, "runtime_warning"), remote.RuntimeWarning) &&
-		equalDuration(text(spec, "heartbeat_timeout"), remote.HeartbeatTimeout) &&
-		equalDuration(text(spec, "progress_timeout"), remote.ProgressTimeout)
-}
-
 // equalDuration treats omitted optional durations as zero and rejects malformed remote values.
 func equalDuration(left, right string) bool {
 	if left == "" {
@@ -131,13 +57,6 @@ func equalDuration(left, right string) bool {
 	b, remoteErr := time.ParseDuration(right)
 
 	return err == nil && remoteErr == nil && a == b
-}
-
-// sameSignalOptions compares the boolean monitoring settings.
-func sameSignalOptions(spec map[string]any, remote signalFields) bool {
-	return (spec["secure"] == true) == remote.Secure &&
-		(spec["failure_messages"] == true) == remote.FailureMessages &&
-		(spec["success_summaries"] == true) == remote.SuccessSummaries
 }
 
 // sameReceivers compares assignment sets independent of their order and symbolic spelling.
@@ -157,29 +76,4 @@ func (p *planner) sameReceivers(ids, remote []string) bool {
 	slices.Sort(actual)
 
 	return slices.Equal(desired, actual)
-}
-
-// checkPruneReceivers prevents a desired signal from assigning a receiver selected for deletion.
-func (p *planner) checkPruneReceivers(desired, prunes []operation) error {
-	selected := make(map[string]bool)
-
-	for _, op := range prunes {
-		if op.action == deleteAction && op.target.Kind == Receiver {
-			selected[op.target.ID] = true
-		}
-	}
-
-	for _, op := range desired {
-		if op.target.Kind != Signal {
-			continue
-		}
-
-		for _, id := range stringList(op.resource.Spec["receiver_ids"]) {
-			if selected[id] {
-				return errors.New("desired signal assigns a receiver selected for pruning")
-			}
-		}
-	}
-
-	return nil
 }

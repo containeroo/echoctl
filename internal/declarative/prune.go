@@ -11,10 +11,10 @@ import (
 )
 
 var (
-	// errNotOwned indicates that not owned by this state.
+	// errNotOwned indicates that a resource is not owned by this state.
 	errNotOwned = errors.New("not owned by this state")
 
-	// errPendingSecretDeletion indicates that pending secret deletion requires manual recovery.
+	// errPendingSecretDeletion prevents retrying a deletion against a potentially reused secret name.
 	errPendingSecretDeletion = errors.New("pending secret deletion requires manual recovery; its name may have been reused")
 )
 
@@ -149,6 +149,31 @@ func checkCollectionContents(ctx context.Context, api *management.Client, group 
 		}
 		if !selected[target] {
 			return errors.New("group contains resources not explicitly selected for pruning")
+		}
+	}
+
+	return nil
+}
+
+// checkPruneReceivers prevents a desired signal from assigning a receiver selected for deletion.
+func (p *planner) checkPruneReceivers(desired, prunes []operation) error {
+	selected := make(map[string]bool)
+
+	for _, op := range prunes {
+		if op.action == deleteAction && op.target.Kind == Receiver {
+			selected[op.target.ID] = true
+		}
+	}
+
+	for _, op := range desired {
+		if op.target.Kind != Signal {
+			continue
+		}
+
+		for _, id := range stringList(op.resource.Spec["receiver_ids"]) {
+			if selected[id] {
+				return errors.New("desired signal assigns a receiver selected for pruning")
+			}
 		}
 	}
 

@@ -23,7 +23,7 @@ type desiredSignalFields struct {
 	invalidLabels bool
 }
 
-// fieldChanges describes observable changes without modifying reconciliation decisions.
+// fieldChanges returns the changes required to reconcile a resource.
 func (p *planner) fieldChanges(resource Resource, remote metadata) []fieldChange {
 	switch resource.Kind {
 	case Group:
