@@ -37,7 +37,7 @@ func Register(root *tinyflags.Command, userAgent string, stdin io.Reader, stdout
 		Validate(protocol.ValidateMessage).
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		args, err := childArguments(command)
 		if err != nil {
 			return err

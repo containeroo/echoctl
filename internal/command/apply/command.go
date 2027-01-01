@@ -21,7 +21,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 	state := appflags.RegisterState(command)
 	prune := command.Bool("prune", false, "Delete only state-owned resources explicitly listed in prune").Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		manifest, err := declarative.Load(*file)
 		if err != nil {
 			return err

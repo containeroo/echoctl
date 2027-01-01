@@ -20,7 +20,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 	group := command.String("group", "", "Optional immutable group UUID; default is all visible groups").Value()
 	global := command.Bool("global", false, "Include administrator-only global receivers and secrets").Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		api, err := connection.Client()
 		if err != nil {
 			return err

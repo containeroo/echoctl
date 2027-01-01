@@ -16,7 +16,7 @@ func Register(root *tinyflags.Command, userAgent string) {
 
 	connection := appflags.RegisterReporting(command, userAgent)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		api, err := connection.Client()
 		if err != nil {
 			return err

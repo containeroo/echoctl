@@ -18,7 +18,7 @@ func Register(root *tinyflags.Command, userAgent string) {
 	runID := appflags.RegisterRunID(command, true)
 	message := appflags.RegisterMessage(command, "Optional plain-text progress message (maximum 2048 bytes)")
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		api, err := connection.Client()
 		if err != nil {
 			return err

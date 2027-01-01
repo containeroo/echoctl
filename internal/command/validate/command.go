@@ -19,7 +19,7 @@ func Register(root *tinyflags.Command, stdout io.Writer) {
 
 	file := appflags.RegisterManifest(command)
 
-	command.Run(func(_ context.Context) error {
+	command.RunFunc(func(_ context.Context) error {
 		manifest, err := declarative.Load(*file)
 		if err != nil {
 			return err

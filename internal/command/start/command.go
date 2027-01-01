@@ -20,7 +20,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 	connection := appflags.RegisterReporting(command, userAgent)
 	runID := appflags.RegisterRunID(command, false)
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		api, err := connection.Client()
 		if err != nil {
 			return err

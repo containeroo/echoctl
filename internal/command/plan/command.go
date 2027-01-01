@@ -25,7 +25,7 @@ func Register(root *tinyflags.Command, userAgent string, stdout io.Writer) {
 	state := appflags.RegisterState(command)
 	detailed := command.Bool("detailed-exitcode", false, "Exit with status 2 when the plan contains changes").Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		manifest, err := declarative.Load(*file)
 		if err != nil {
 			return err

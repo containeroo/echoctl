@@ -23,7 +23,7 @@ func Register(root *tinyflags.Command, userAgent string) {
 		Validate(tinyflags.Between(0, protocol.MaxExitCode)).
 		Value()
 
-	command.Run(func(ctx context.Context) error {
+	command.RunFunc(func(ctx context.Context) error {
 		api, err := connection.Client()
 		if err != nil {
 			return err
