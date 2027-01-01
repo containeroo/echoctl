@@ -1,5 +1,3 @@
-github.com/containeroo/echo v0.51.1 h1:MKnMXPHrmkH9d2oUvO0jx6X5cU63ZE+TbijAYtpNPg8=
-github.com/containeroo/echo v0.51.1/go.mod h1:s14iViL30E6sKwWrvekLET8PC89j4jRK72hr7bQvS48=
 github.com/containeroo/echo v0.51.2 h1:lXzDipmVptYAn4hKlVVc5c9SHB+JaCWB+Og/3Hnw/r0=
 github.com/containeroo/echo v0.51.2/go.mod h1:Kp14rHh0pBbIvwtaIyhsIl1QV1qdpTVnS0qjY6avjmY=
 github.com/containeroo/tinyflags v0.20.0 h1:HLBmeKBeWzOs7Y8tKAHBvdqM7a66r9pde7/apMm12bc=
